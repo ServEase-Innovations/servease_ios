@@ -9,12 +9,10 @@ import {
   Animated,
 } from 'react-native';
 import {
-  Portal,
   Text,
   Chip,
   IconButton,
   Divider,
-  PaperProvider,
   Surface,
   Card,
 } from 'react-native-paper';
@@ -188,12 +186,14 @@ const ProviderAvailabilityDrawer: React.FC<ProviderAvailabilityDrawerProps> = ({
   };
 
   const renderHeader = () => (
-    <LinearGradient
-      colors={[...HOME_PAGE_GRADIENT]}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 1 }}
-      style={styles.profileHeader}
-    >
+    <View style={styles.headerShell}>
+      <LinearGradient
+        colors={[...HOME_PAGE_GRADIENT]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={StyleSheet.absoluteFill}
+        pointerEvents="none"
+      />
       <View style={styles.headerTopRow}>
         <View style={styles.handleBar} />
         <TouchableOpacity
@@ -201,34 +201,36 @@ const ProviderAvailabilityDrawer: React.FC<ProviderAvailabilityDrawerProps> = ({
           accessibilityLabel={t('common.close', { defaultValue: 'Close' })}
           onPress={handleSheetClose}
           style={styles.closeButton}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
         >
-          <Icon name="close" size={22} color="#ffffff" />
+          <Icon name="close" size={20} color="#ffffff" />
         </TouchableOpacity>
       </View>
-      <View style={styles.profileHeaderContent}>
-        <View style={styles.profileHeaderLeft}>
-          <Text style={[styles.profileName, { fontSize: fontSizes.title }]}>
-            {provider.firstName} {provider.lastName}
-          </Text>
-          <View style={styles.rolePill}>
-            <Text style={styles.rolePillText}>{getServiceTypeLabel(provider.housekeepingRole)}</Text>
-          </View>
-          <View style={styles.ratingRow}>
-            <MaterialCommunityIcons name="star" size={16} color="#FBBF24" />
-            <Text style={styles.ratingText}>{getRatingLine()}</Text>
-          </View>
-        </View>
+      <View style={styles.profileRow}>
         <View style={styles.avatarWrap}>
-          <View style={styles.avatarSquare}>
+          <View style={styles.avatarCircle}>
             <Text style={styles.avatarInitials}>{getInitials()}</Text>
           </View>
           <View style={styles.verifiedBadge}>
-            <MaterialCommunityIcons name="check" size={10} color="#ffffff" />
+            <MaterialCommunityIcons name="check" size={11} color="#ffffff" />
+          </View>
+        </View>
+        <View style={styles.profileInfoCol}>
+          <Text style={[styles.profileName, { fontSize: fontSizes.title }]} numberOfLines={1}>
+            {provider.firstName} {provider.lastName}
+          </Text>
+          <View style={styles.profileMetaRow}>
+            <View style={styles.rolePill}>
+              <Text style={styles.rolePillText}>{getServiceDisplayLabel()}</Text>
+            </View>
+            <View style={styles.ratingPill}>
+              <MaterialCommunityIcons name="star" size={13} color="#FBBF24" />
+              <Text style={styles.ratingText}>{getRatingLine()}</Text>
+            </View>
           </View>
         </View>
       </View>
-    </LinearGradient>
+    </View>
   );
 
   const renderBestMatchAlert = () => {
@@ -671,11 +673,11 @@ const ProviderAvailabilityDrawer: React.FC<ProviderAvailabilityDrawerProps> = ({
   );
 
   const renderTabs = () => (
-    <View style={[styles.tabRow, { borderBottomColor: colors.border, backgroundColor: colors.card }]}>
+    <View style={[styles.tabRow, { borderBottomColor: isDarkMode ? colors.border : '#E2E8F0', backgroundColor: isDarkMode ? colors.surface : '#F8FAFC' }]}>
       {[
-        { key: 'overview', label: 'Overview' },
-        { key: 'availability', label: 'Availability' },
-        { key: 'history', label: 'History' },
+        { key: 'overview', label: 'Overview', icon: 'person-outline' },
+        { key: 'availability', label: 'Availability', icon: 'event' },
+        { key: 'history', label: 'History', icon: 'history' },
       ].map((tab) => {
         const selected = activeTab === tab.key;
         return (
@@ -683,18 +685,32 @@ const ProviderAvailabilityDrawer: React.FC<ProviderAvailabilityDrawerProps> = ({
             key={tab.key}
             style={[
               styles.tabButton,
-              selected && [styles.tabButtonActive, { borderBottomColor: BRAND.accent }],
+              selected && styles.tabButtonActive,
             ]}
             onPress={() => setActiveTab(tab.key as 'overview' | 'availability' | 'history')}
+            activeOpacity={0.7}
           >
-            <Text
-              style={[
-                styles.tabButtonText,
-                { color: selected ? BRAND.accentDark : colors.textSecondary },
-              ]}
-            >
-              {tab.label}
-            </Text>
+            <View style={styles.tabInner}>
+              <Icon
+                name={tab.icon}
+                size={16}
+                color={selected ? BRAND.accent : colors.textSecondary}
+              />
+              <Text
+                style={[
+                  styles.tabButtonText,
+                  {
+                    color: selected ? (isDarkMode ? '#38BDF8' : '#0284C7') : colors.textSecondary,
+                    fontWeight: selected ? '800' : '600',
+                  },
+                ]}
+              >
+                {tab.label}
+              </Text>
+            </View>
+            {selected ? (
+              <View style={[styles.tabIndicator, { backgroundColor: isDarkMode ? '#38BDF8' : '#0284C7' }]} />
+            ) : null}
           </TouchableOpacity>
         );
       })}
@@ -739,67 +755,67 @@ const ProviderAvailabilityDrawer: React.FC<ProviderAvailabilityDrawerProps> = ({
   };
 
   return (
-    <Portal>
-      <Modal
-        visible
-        onRequestClose={handleSheetClose}
-        animationType="slide"
-        transparent
-        presentationStyle="overFullScreen"
-        style={styles.modal}
-      >
-        <PaperProvider>
-          <View style={styles.backdrop}>
-            <Animated.View
+    <Modal
+      visible={open}
+      onRequestClose={handleSheetClose}
+      animationType="slide"
+      transparent
+      statusBarTranslucent
+    >
+      <View style={styles.backdrop}>
+        <TouchableOpacity
+          style={StyleSheet.absoluteFillObject}
+          activeOpacity={1}
+          onPress={handleSheetClose}
+        />
+        <Animated.View
+          style={[
+            styles.sheetWrapper,
+            { transform: [{ translateY: sheetTranslateY }] },
+          ]}
+        >
+          <BottomSheetScaffold
+            backgroundColor={colors.background}
+            borderColor={colors.border}
+            style={styles.container}
+          >
+            {renderHeader()}
+            {renderTabs()}
+            <ScrollView
+              style={styles.content}
+              contentContainerStyle={styles.contentContainer}
+              showsVerticalScrollIndicator={false}
+            >
+              {renderTabContent()}
+            </ScrollView>
+            <View
               style={[
-                styles.sheetWrapper,
-                { transform: [{ translateY: sheetTranslateY }] },
+                styles.footerBar,
+                {
+                  borderTopColor: colors.border,
+                  backgroundColor: colors.card,
+                  paddingBottom: Math.max(insets.bottom, 16),
+                },
               ]}
             >
-              <BottomSheetScaffold
-                backgroundColor={colors.background}
-                borderColor={colors.border}
-                style={styles.container}
+              <TouchableOpacity
+                style={[styles.footerGhostButton, { borderColor: colors.border, backgroundColor: colors.surface }]}
+                onPress={handleSheetClose}
               >
-              {renderHeader()}
-              {renderTabs()}
-              <ScrollView
-                style={styles.content}
-                contentContainerStyle={styles.contentContainer}
-                showsVerticalScrollIndicator={false}
+                <Text style={[styles.footerGhostText, { color: colors.text }]}>Close</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.footerPrimaryButton, { backgroundColor: BRAND.accent }]}
+                onPress={() => onBookNow?.()}
               >
-                {renderTabContent()}
-              </ScrollView>
-              <View
-                style={[
-                  styles.footerBar,
-                  {
-                    borderTopColor: colors.border,
-                    backgroundColor: colors.card,
-                    paddingBottom: Math.max(insets.bottom, 16),
-                  },
-                ]}
-              >
-                <TouchableOpacity
-                  style={[styles.footerGhostButton, { borderColor: colors.border, backgroundColor: colors.surface }]}
-                  onPress={handleSheetClose}
-                >
-                  <Text style={[styles.footerGhostText, { color: colors.text }]}>Close</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.footerPrimaryButton, { backgroundColor: BRAND.accent }]}
-                  onPress={() => onBookNow?.()}
-                >
-                  <Text style={styles.footerPrimaryText}>Book Now</Text>
-                  <Icon name="chevron-right" size={20} color="#ffffff" />
-                </TouchableOpacity>
-              </View>
-              </BottomSheetScaffold>
-            </Animated.View>
-          </View>
-        </PaperProvider>
-      </Modal>
-    </Portal>
+                <Text style={styles.footerPrimaryText}>Book Now</Text>
+                <Icon name="chevron-right" size={20} color="#ffffff" />
+              </TouchableOpacity>
+            </View>
+          </BottomSheetScaffold>
+        </Animated.View>
+      </View>
+    </Modal>
   );
 };
 
@@ -824,58 +840,106 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 28,
     overflow: 'hidden',
   },
-  profileHeader: {
+  headerShell: {
+    position: 'relative',
     width: '100%',
     paddingHorizontal: 20,
-    paddingTop: 8,
-    paddingBottom: 20,
+    paddingTop: 10,
+    paddingBottom: 18,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    overflow: 'hidden',
+    flexShrink: 0,
   },
   headerTopRow: {
-    minHeight: 34,
+    height: 28,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 8,
+    width: '100%',
+    position: 'relative',
   },
   handleBar: {
-    width: 42,
+    width: 44,
     height: 5,
     borderRadius: 3,
-    backgroundColor: 'rgba(255,255,255,0.65)',
+    backgroundColor: 'rgba(255,255,255,0.7)',
   },
   closeButton: {
     position: 'absolute',
     right: 0,
-    top: 0,
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    top: -2,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'rgba(255,255,255,0.2)',
   },
-  profileHeaderContent: {
+  profileRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 4,
   },
-  profileHeaderLeft: {
+  avatarWrap: {
+    position: 'relative',
+    marginRight: 14,
+  },
+  avatarCircle: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    backgroundColor: '#ffffff',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.15,
+    shadowRadius: 6,
+    elevation: 4,
+    borderWidth: 2,
+    borderColor: 'rgba(255,255,255,0.5)',
+  },
+  avatarInitials: {
+    color: '#0284C7',
+    fontWeight: '800',
+    fontSize: 19,
+    letterSpacing: -0.3,
+  },
+  verifiedBadge: {
+    position: 'absolute',
+    right: -2,
+    bottom: -2,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: '#10B981',
+    borderWidth: 2,
+    borderColor: '#ffffff',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  profileInfoCol: {
     flex: 1,
-    minWidth: 0,
-    paddingRight: 12,
+    justifyContent: 'center',
   },
   profileName: {
     fontWeight: '800',
     color: '#ffffff',
     letterSpacing: -0.3,
-    marginBottom: 8,
+    marginBottom: 5,
+  },
+  profileMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
   },
   rolePill: {
-    alignSelf: 'flex-start',
-    backgroundColor: 'rgba(255,255,255,0.94)',
+    backgroundColor: 'rgba(255,255,255,0.95)',
     borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    marginBottom: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
   },
   rolePillText: {
     color: BRAND.accentDark,
@@ -883,50 +947,19 @@ const styles = StyleSheet.create({
     fontSize: 12,
     textTransform: 'capitalize',
   },
-  ratingRow: {
+  ratingPill: {
     flexDirection: 'row',
     alignItems: 'center',
+    backgroundColor: 'rgba(0,0,0,0.18)',
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
     gap: 4,
   },
   ratingText: {
     color: '#ffffff',
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
-  },
-  avatarWrap: {
-    position: 'relative',
-    flexShrink: 0,
-  },
-  avatarSquare: {
-    width: 56,
-    height: 56,
-    borderRadius: 14,
-    backgroundColor: '#ffffff',
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#0f172a',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.15,
-    shadowRadius: 6,
-    elevation: 3,
-  },
-  avatarInitials: {
-    color: BRAND.bookingNavy,
-    fontWeight: '800',
-    fontSize: 18,
-  },
-  verifiedBadge: {
-    position: 'absolute',
-    right: -2,
-    bottom: -2,
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    backgroundColor: '#EAB308',
-    borderWidth: 2,
-    borderColor: BRAND.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   content: {
     flex: 1,
@@ -946,14 +979,28 @@ const styles = StyleSheet.create({
   tabButton: {
     flex: 1,
     alignItems: 'center',
+    justifyContent: 'center',
     paddingVertical: 12,
-    borderBottomWidth: 2,
-    borderBottomColor: 'transparent',
+    position: 'relative',
+  },
+  tabInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   tabButtonActive: {},
   tabButtonText: {
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: 14,
+    letterSpacing: -0.2,
+  },
+  tabIndicator: {
+    position: 'absolute',
+    bottom: 0,
+    left: 16,
+    right: 16,
+    height: 3,
+    borderTopLeftRadius: 3,
+    borderTopRightRadius: 3,
   },
   matchCard: {
     flexDirection: 'row',
