@@ -47,13 +47,14 @@ import ServiceProviderRegistration from "../Registration/ServiceProviderRegistra
 import AgentRegistrationForm from "../Agent/AgentRegistrationForm";
 import Footer from "../Footer/Footer";
 import HowItWorksDialog from "./HowItWorksDialog";
+import DriverBookingDialog from "./DriverBookingDialog";
 
 const cookImage = require("../../assets/images/iconcook.png");
 const maidImage = require("../../assets/images/iconmaid.png");
 const nannyImage = require("../../assets/images/iconnanny.png");
 const heroImage = require("../../assets/images/iconhome.png");
 
-type ServiceType = "COOK" | "MAID" | "NANNY";
+type ServiceType = "COOK" | "MAID" | "NANNY" | "DRIVER";
 
 const SHEET_LIGHT_BG = "#FFFFFF";
 const SEARCH_HEIGHT = 58;
@@ -104,6 +105,7 @@ const HomePage: React.FC<ChildComponentProps> = ({
   const sheetBg = isDarkMode ? colors.surface : SHEET_LIGHT_BG;
 
   const [open, setOpen] = useState(false);
+  const [driverBookingOpen, setDriverBookingOpen] = useState(false);
   const [selectedType, setSelectedtype] = useState("");
   const [selectedRadioButtonValue, setSelectedRadioButtonValue] = useState("");
   const [startDate, setStartDate] = useState<string | null>(null);
@@ -161,6 +163,12 @@ const HomePage: React.FC<ChildComponentProps> = ({
         subtitle: "Eldercare & support",
         image: nannyImage,
       },
+      {
+        key: "DRIVER" as ServiceType,
+        title: "Driver",
+        subtitle: "On-demand & scheduled rides",
+        image: null,
+      },
     ],
     [t]
   );
@@ -177,6 +185,9 @@ const HomePage: React.FC<ChildComponentProps> = ({
   }, [searchQuery, services]);
 
   const isServiceProvider = userRole === "SERVICE_PROVIDER";
+  const visibleServices = isServiceProvider
+    ? filteredServices.filter((service) => service.key !== "DRIVER")
+    : filteredServices;
   const serviceProviderId = appUser?.serviceProviderId
     ? Number(appUser.serviceProviderId)
     : null;
@@ -198,6 +209,7 @@ const HomePage: React.FC<ChildComponentProps> = ({
   const getServiceTitle = (serviceKey: ServiceType) => {
     if (serviceKey === "COOK") return t("home.services.homeCook");
     if (serviceKey === "MAID") return t("home.services.cleaningHelp");
+    if (serviceKey === "DRIVER") return "Driver";
     return t("home.services.caregiver");
   };
 
@@ -213,7 +225,10 @@ const HomePage: React.FC<ChildComponentProps> = ({
 
   const inactiveServiceCount = useMemo(() => {
     if (!isServiceProvider || loadingProviderProfile) return 0;
-    return services.filter((service) => isServiceInactiveForProvider(service.key)).length;
+    return services.filter(
+      (service) =>
+        service.key !== "DRIVER" && isServiceInactiveForProvider(service.key)
+    ).length;
   }, [
     isServiceProvider,
     loadingProviderProfile,
@@ -247,6 +262,10 @@ const HomePage: React.FC<ChildComponentProps> = ({
         t("home.serviceProvider.alert.message"),
         [{ text: t("common.ok") }]
       );
+      return;
+    }
+    if (data === "DRIVER") {
+      setDriverBookingOpen(true);
       return;
     }
     setOpen(true);
@@ -335,6 +354,10 @@ const HomePage: React.FC<ChildComponentProps> = ({
   };
 
   const handleLearnMore = (service: ServiceType) => {
+    if (service === "DRIVER") {
+      setDriverBookingOpen(true);
+      return;
+    }
     if (service === "COOK") setSelectedServiceType("cook");
     else if (service === "MAID") setSelectedServiceType("maid");
     else setSelectedServiceType("babycare");
@@ -360,7 +383,15 @@ const HomePage: React.FC<ChildComponentProps> = ({
         accessibilityLabel={service.title}
         style={[
           styles.iconCard,
-          { width: Math.min(180, (screenWidth - contentPadding * 2 - 24) / 3) },
+          {
+            width: Math.min(
+              180,
+              (screenWidth -
+                contentPadding * 2 -
+                (visibleServices.length > 3 ? 12 : 24)) /
+                (visibleServices.length > 3 ? 2 : 3)
+            ),
+          },
           {
             borderColor: isSelected ? "#FFFFFF" : "transparent",
             borderWidth: isSelected ? 2 : 0,
@@ -380,8 +411,10 @@ const HomePage: React.FC<ChildComponentProps> = ({
         <View style={styles.iconCardImageBox}>
           {isInactive ? (
             <Icon name="block" size={36} color="rgba(255,255,255,0.85)" />
-          ) : (
+          ) : service.image ? (
             <Image source={service.image} style={styles.iconCardImage} resizeMode="contain" />
+          ) : (
+            <Icon name="directions-car" size={58} color="#FFFFFF" />
           )}
         </View>
         {/* Single line + auto-shrink so "Caregiver" never gets clipped on iOS */}
@@ -478,7 +511,7 @@ const HomePage: React.FC<ChildComponentProps> = ({
               <Icon name="search" size={24} color={HOME_M3.outline} style={styles.searchIcon} />
               <TextInput
                 style={[styles.searchInput, { color: colors.text }]}
-                placeholder="Find a cook, maid, or cleaner..."
+                placeholder="Find a cook, maid, caregiver, or driver..."
                 placeholderTextColor={HOME_M3.outline}
                 value={searchQuery}
                 onChangeText={setSearchQuery}
@@ -548,7 +581,7 @@ const HomePage: React.FC<ChildComponentProps> = ({
 
           {/* Icon Grid */}
           <View style={styles.iconGrid}>
-            {filteredServices.map((service) => (
+            {visibleServices.map((service) => (
               <IconServiceCard key={service.key} service={service} />
             ))}
           </View>
@@ -659,7 +692,7 @@ const HomePage: React.FC<ChildComponentProps> = ({
             </View>
           )}
 
-          {filteredServices.length === 0 ? (
+          {visibleServices.length === 0 ? (
             <Text style={[styles.emptySearch, { color: colors.textSecondary }]}>
               No services match your search.
             </Text>
@@ -786,6 +819,13 @@ const HomePage: React.FC<ChildComponentProps> = ({
               setEndTime={setEndTime}
             />
           )}
+
+          {!isServiceProvider ? (
+            <DriverBookingDialog
+              open={driverBookingOpen}
+              onClose={() => setDriverBookingOpen(false)}
+            />
+          ) : null}
 
           <CookServiceDialog
             open={showCookDialog}

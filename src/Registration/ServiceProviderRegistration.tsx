@@ -116,6 +116,7 @@ interface FormData {
   kycType: string;
   kycNumber: string;
   agentReferralId: string;
+  driverLicenseNumber: string;
   permanentAddress: {
     apartment: string;
     street: string;
@@ -177,6 +178,7 @@ interface FormErrors {
   kycType?: string;
   kycNumber?: string;
   agentReferralId?: string;
+  driverLicenseNumber?: string;
   permanentAddress?: {
     apartment?: string;
     street?: string;
@@ -266,6 +268,7 @@ const createEmptySpFormData = (): FormData => ({
   kycType: "AADHAR",
   kycNumber: "",
   agentReferralId: "",
+  driverLicenseNumber: "",
   permanentAddress: {
     apartment: "",
     street: "",
@@ -898,6 +901,13 @@ const ServiceProviderRegistrationContent: React.FC<RegistrationContentProps> = (
       return;
     }
 
+    if (formData.housekeepingRole.includes("DRIVER")) {
+      setKycDocumentUrl("");
+      setFormData((prev) => ({ ...prev, documentImage: file }));
+      showSnackbar("License document kept on this device for demo registration.", "info");
+      return;
+    }
+
     setIsKycUploading(true);
     try {
       const uploadFormData = new FormData();
@@ -1388,8 +1398,20 @@ const ServiceProviderRegistrationContent: React.FC<RegistrationContentProps> = (
   // Service type handlers for React Native (receive string directly)
   const handleServiceTypeChange = (value: string) => {
     let updatedRoles: string[];
-    
-    if (formData.housekeepingRole.includes(value)) {
+
+    if (value === "DRIVER") {
+      if (formData.housekeepingRole.includes("DRIVER")) {
+        updatedRoles = formData.housekeepingRole.filter((role) => role !== "DRIVER");
+        setFormData((prev) => ({ ...prev, driverLicenseNumber: "" }));
+        setErrors((prev) => ({ ...prev, driverLicenseNumber: "" }));
+      } else {
+        updatedRoles = ["DRIVER"];
+      }
+    } else if (formData.housekeepingRole.includes("DRIVER")) {
+      updatedRoles = [value];
+      setFormData((prev) => ({ ...prev, driverLicenseNumber: "" }));
+      setErrors((prev) => ({ ...prev, driverLicenseNumber: "" }));
+    } else if (formData.housekeepingRole.includes(value)) {
       updatedRoles = formData.housekeepingRole.filter(role => role !== value);
       if (value === "COOK") {
         setFormData(prev => ({ ...prev, cookingSpeciality: "" }));
@@ -1410,6 +1432,14 @@ const ServiceProviderRegistrationContent: React.FC<RegistrationContentProps> = (
     }
     
     checkStepCompletion();
+  };
+
+  const handleDriverLicenseNumberChange = (value: string) => {
+    setFormData((prev) => ({
+      ...prev,
+      driverLicenseNumber: value.toUpperCase(),
+    }));
+    setErrors((prev) => ({ ...prev, driverLicenseNumber: "" }));
   };
 
   const handleCookingSpecialityChange = (value: string) => {
@@ -1545,6 +1575,19 @@ const ServiceProviderRegistrationContent: React.FC<RegistrationContentProps> = (
   };
 
   const handleNext = async () => {
+    if (
+      activeStep === 2 &&
+      formData.housekeepingRole.includes("DRIVER") &&
+      !formData.driverLicenseNumber.trim()
+    ) {
+      setErrors((prev) => ({
+        ...prev,
+        driverLicenseNumber: "Driving license number is required for drivers.",
+      }));
+      showSnackbar("Enter a driving license number to continue.", "error");
+      return;
+    }
+
     // Check if validation is in progress on step 0
     if (activeStep === 0) {
       const isValidating = validationResults.email.loading || 
@@ -1615,6 +1658,40 @@ const ServiceProviderRegistrationContent: React.FC<RegistrationContentProps> = (
 
     if (!areTermsAccepted()) {
       showSnackbar("Please accept all agreements before submitting.", "error");
+      return;
+    }
+
+    if (formData.housekeepingRole.includes("DRIVER")) {
+      if (!formData.driverLicenseNumber.trim()) {
+        setErrors((prev) => ({
+          ...prev,
+          driverLicenseNumber: "Driving license number is required for drivers.",
+        }));
+        setActiveStep(2);
+        showSnackbar("Enter a driving license number to continue.", "error");
+        return;
+      }
+
+      setIsSubmitting(true);
+      try {
+        await clearSpRegistrationDraft();
+        showSnackbar(
+          "Demo driver registration complete. No details were sent to a server.",
+          "success"
+        );
+        setTimeout(() => {
+          setIsSubmitting(false);
+          if (onRegistrationSuccess) {
+            onRegistrationSuccess();
+          } else {
+            onBackToLogin(true);
+          }
+        }, 2000);
+      } catch (error) {
+        setIsSubmitting(false);
+        console.error("Failed to clear completed demo driver registration:", error);
+        showSnackbar("Could not finish the demo registration. Please try again.", "error");
+      }
       return;
     }
 
@@ -2063,6 +2140,7 @@ const ServiceProviderRegistrationContent: React.FC<RegistrationContentProps> = (
               isCookSelected={isCookSelected}
               isNannySelected={isNannySelected}
               onServiceTypeChange={handleServiceTypeChange}
+              onDriverLicenseNumberChange={handleDriverLicenseNumberChange}
               onCookingSpecialityChange={handleCookingSpecialityChange}
               onNannyCareTypeChange={handleNannyCareTypeChange}
               onDietChange={handleDietChange}

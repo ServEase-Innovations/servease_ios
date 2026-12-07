@@ -23,6 +23,7 @@ interface ServiceDetailsProps {
   isCookSelected: boolean;
   isNannySelected: boolean;
   onServiceTypeChange: (value: string) => void;
+  onDriverLicenseNumberChange: (value: string) => void;
   onCookingSpecialityChange: (value: string) => void;
   onNannyCareTypeChange: (value: string) => void;
   onDietChange: (value: string) => void;
@@ -42,6 +43,7 @@ const ServiceDetails: React.FC<ServiceDetailsProps> = ({
   isCookSelected,
   isNannySelected,
   onServiceTypeChange,
+  onDriverLicenseNumberChange,
   onCookingSpecialityChange,
   onNannyCareTypeChange,
   onDietChange,
@@ -85,6 +87,7 @@ const ServiceDetails: React.FC<ServiceDetailsProps> = ({
     { value: "COOK", label: "Cook", icon: "restaurant" },
     { value: "NANNY", label: "Nanny", icon: "child-care" },
     { value: "MAID", label: "Maid", icon: "cleaning-services" },
+    { value: "DRIVER", label: "Driver", icon: "directions-car" },
   ];
 
   const dietOptions = [
@@ -131,6 +134,29 @@ const ServiceDetails: React.FC<ServiceDetailsProps> = ({
         </View>
         {errors.housekeepingRole && <Text style={styles.errorText}>{errors.housekeepingRole}</Text>}
       </View>
+
+      {formData.housekeepingRole?.includes("DRIVER") && (
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>Driving License Number *</Text>
+          <TextInput
+            {...registrationKeyboardInputProps}
+            style={[styles.input, errors.driverLicenseNumber && styles.inputError]}
+            placeholder="Enter your driving license number"
+            placeholderTextColor={colors.placeholder}
+            value={formData.driverLicenseNumber || ""}
+            onChangeText={onDriverLicenseNumberChange}
+            autoCapitalize="characters"
+            accessibilityLabel="Required driving license number"
+          />
+          {errors.driverLicenseNumber ? (
+            <Text style={styles.errorText}>{errors.driverLicenseNumber}</Text>
+          ) : null}
+          <Text style={styles.driverLicenseNote}>
+            Driver registration is demo-only and replaces other service selections.
+            No driver details are sent to a server.
+          </Text>
+        </View>
+      )}
 
       {/* Cooking Speciality */}
       {isCookSelected && (
@@ -333,9 +359,9 @@ const createStyles = (colors: ReturnType<typeof useTheme>["colors"]) => StyleShe
     shadowOpacity: 0.05, shadowRadius: 2, elevation: 1,
   },
   sectionTitle: { fontSize: 16, fontWeight: '700', color: colors.text, marginBottom: 12 },
-  serviceTypesContainer: { flexDirection: 'row', gap: 12 },
+  serviceTypesContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   serviceCard: {
-    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    flexBasis: '47%', flexGrow: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
     gap: 8, paddingVertical: 12, paddingHorizontal: 8, borderRadius: 10,
     borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, position: 'relative',
   },
@@ -350,6 +376,8 @@ const createStyles = (colors: ReturnType<typeof useTheme>["colors"]) => StyleShe
   optionButtonTextSelected: { color: colors.primary, fontWeight: '700' },
   textArea: { borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: 12, fontSize: 14, color: colors.text, backgroundColor: colors.surface, minHeight: 100, textAlignVertical: 'top' },
   input: { borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: 12, fontSize: 14, color: colors.text, backgroundColor: colors.surface },
+  inputError: { borderColor: colors.error },
+  driverLicenseNote: { fontSize: 12, color: colors.textSecondary, marginTop: 8, lineHeight: 17 },
   errorText: { fontSize: 12, color: colors.error, marginTop: 6 },
   rowContainer: { flexDirection: 'row', marginHorizontal: 16, gap: 12 },
   halfCard: { flex: 1, marginHorizontal: 0 },
