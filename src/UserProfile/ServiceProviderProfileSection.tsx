@@ -4,23 +4,25 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Switch,
   Alert,
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
-  Dimensions,
+  Modal,
 } from "react-native";
 import { Text, TextInput } from "../theme/BrandTypography";
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import { Picker } from '@react-native-picker/picker';
-import DateTimePicker from '@react-native-community/datetimepicker';
 import providerInstance from "../services/providerInstance";
+import preferenceInstance from "../services/preferenceInstance";
 import { ProfileContentSkeleton } from "../common/ProfileContentSkeleton";
 import TimeSlotSelector from "../common/TimeSlotSelector/TimeSlotSelector";
 import { parseProviderTimeSlots } from "./serviceProviderTimeSlots";
-
-const { height } = Dimensions.get('window');
+import MapComponent, { type SelectedLocation } from "../MapComponent/MapComponent";
+import {
+  normalizeHousekeepingRoles,
+  toProfileInputString,
+} from "./serviceProviderProfileValues";
 
 interface ServiceProviderProfileSectionProps {
   userId: number | null;
@@ -104,6 +106,21 @@ interface BankDetails {
   upiId: string;
 }
 
+interface SavedProviderLocation {
+  _id?: string;
+  name: string;
+  location: {
+    address: Array<{
+      formatted_address: string;
+      address_components?: unknown[];
+      geometry?: { location?: { lat?: number; lng?: number } };
+      place_id?: string;
+    }>;
+    lat: number;
+    lng: number;
+  };
+}
+
 const ServiceProviderProfileSection: React.FC<ServiceProviderProfileSectionProps> = ({ 
   userId, 
   userEmail 
@@ -112,6 +129,19 @@ const ServiceProviderProfileSection: React.FC<ServiceProviderProfileSectionProps
   const [isSaving, setIsSaving] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [providerData, setProviderData] = useState<ServiceProviderData | null>(null);
+  const [savedLocations, setSavedLocations] = useState<SavedProviderLocation[]>([]);
+  const [isSavingAddress, setIsSavingAddress] = useState(false);
+  const [isAddressEditorVisible, setIsAddressEditorVisible] = useState(false);
+  const [isLocationPickerVisible, setIsLocationPickerVisible] = useState(false);
+  const [editingAddressIndex, setEditingAddressIndex] = useState<number | null>(null);
+  const [addressName, setAddressName] = useState("");
+  const [addressText, setAddressText] = useState("");
+  const [addressCoordinates, setAddressCoordinates] = useState<{
+    lat: number;
+    lng: number;
+    addressComponents: unknown[];
+    placeId?: string;
+  } | null>(null);
   
   // Refs for debouncing
   const contactDebounceRef = useRef<NodeJS.Timeout | null>(null);
@@ -298,6 +328,7 @@ const ServiceProviderProfileSection: React.FC<ServiceProviderProfileSectionProps
   useEffect(() => {
     if (userId) {
       fetchServiceProviderData();
+      fetchSavedLocations();
     }
     
     return () => {
@@ -305,6 +336,28 @@ const ServiceProviderProfileSection: React.FC<ServiceProviderProfileSectionProps
       if (altContactDebounceRef.current) clearTimeout(altContactDebounceRef.current);
     };
   }, [userId]);
+
+  const fetchSavedLocations = async () => {
+    if (!userId) return;
+
+    try {
+      const response = await preferenceInstance.get(`/api/user-settings/${userId}`);
+      const settings = Array.isArray(response.data) ? response.data[0] : response.data;
+      const locations = Array.isArray(settings?.savedLocations)
+        ? settings.savedLocations.filter(
+            (location: unknown): location is SavedProviderLocation =>
+              !!location &&
+              typeof location === "object" &&
+              typeof (location as SavedProviderLocation).name === "string" &&
+              Array.isArray((location as SavedProviderLocation).location?.address)
+          )
+        : [];
+      setSavedLocations(locations);
+    } catch (error) {
+      console.error("Failed to fetch provider saved locations:", error);
+      Alert.alert("Error", "Failed to fetch saved addresses");
+    }
+  };
 
   const validateMobileFormat = (number: string): boolean => {
     return /^[0-9]{10}$/.test(number);
@@ -380,21 +433,10 @@ const ServiceProviderProfileSection: React.FC<ServiceProviderProfileSectionProps
       
       setProviderData(data);
 
-      let languageKnown = data.languageKnown;
-      if (Array.isArray(languageKnown)) {
-        languageKnown = languageKnown.join(", ");
-      }
-
-      let roles: string[] = [];
-      if (data.housekeepingRoles && Array.isArray(data.housekeepingRoles)) {
-        roles = data.housekeepingRoles;
-      } else if (typeof data.housekeepingRoles === 'string') {
-        if (data.housekeepingRoles.includes(',')) {
-          roles = data.housekeepingRoles.split(',').map((r: string) => r.trim());
-        } else {
-          roles = [data.housekeepingRoles];
-        }
-      }
+      const languageKnown = Array.isArray(data.languageKnown)
+        ? data.languageKnown.map(toProfileInputString).filter(Boolean).join(", ")
+        : toProfileInputString(data.languageKnown);
+      const roles = normalizeHousekeepingRoles(data.housekeepingRoles);
 
       const parsedSlots = parseProviderTimeSlots(data.timeslot);
       const morning = parsedSlots
@@ -413,39 +455,42 @@ const ServiceProviderProfileSection: React.FC<ServiceProviderProfileSectionProps
 
       // Set bank details
       const bankData = {
-        bankName: data.bankName || "",
-        ifscCode: data.ifscCode || "",
-        accountHolderName: data.accountHolderName || "",
-        accountNumber: data.accountNumber || "",
-        accountType: data.accountType || "",
-        upiId: data.upiId || ""
+        bankName: toProfileInputString(data.bankName),
+        ifscCode: toProfileInputString(data.ifscCode),
+        accountHolderName: toProfileInputString(data.accountHolderName),
+        accountNumber: toProfileInputString(data.accountNumber),
+        accountType: toProfileInputString(data.accountType),
+        upiId: toProfileInputString(data.upiId)
       };
       
       setBankDetails(bankData);
       setOriginalBankDetails(bankData);
 
       const updatedUserData = {
-        firstName: data.firstName || "",
-        lastName: data.lastName || "",
-        middleName: data.middleName || "",
-        email: data.emailId || userEmail || "",
-        contactNumber: data.mobileNo || "",
-        altContactNumber: data.alternateNo && data.alternateNo !== "0" ? data.alternateNo : "",
-        gender: data.gender || "",
+        firstName: toProfileInputString(data.firstName),
+        lastName: toProfileInputString(data.lastName),
+        middleName: toProfileInputString(data.middleName),
+        email: toProfileInputString(data.emailId || userEmail),
+        contactNumber: toProfileInputString(data.mobileNo),
+        altContactNumber:
+          data.alternateNo && toProfileInputString(data.alternateNo) !== "0"
+            ? toProfileInputString(data.alternateNo)
+            : "",
+        gender: toProfileInputString(data.gender),
         dob: data.dob ? new Date(data.dob).toLocaleDateString() : "",
-        diet: data.diet || "",
-        cookingSpeciality: data.cookingSpeciality || "",
-        nannyCareType: data.nannyCareType || "",
+        diet: toProfileInputString(data.diet),
+        cookingSpeciality: toProfileInputString(data.cookingSpeciality),
+        nannyCareType: toProfileInputString(data.nannyCareType),
         housekeepingRoles: roles,
-        experience: data.experience || 0,
-        languageKnown: languageKnown || "",
-        currentLocation: data.currentLocation || "",
-        locality: data.locality || "",
-        street: data.street || "",
-        buildingName: data.buildingName || "",
-        pincode: data.pincode?.toString() || "",
-        nearbyLocation: data.nearbyLocation || "",
-        timeslot: data.timeslot || ""
+        experience: Number.isFinite(Number(data.experience)) ? Number(data.experience) : 0,
+        languageKnown,
+        currentLocation: toProfileInputString(data.currentLocation),
+        locality: toProfileInputString(data.locality),
+        street: toProfileInputString(data.street),
+        buildingName: toProfileInputString(data.buildingName),
+        pincode: toProfileInputString(data.pincode),
+        nearbyLocation: toProfileInputString(data.nearbyLocation),
+        timeslot: toProfileInputString(data.timeslot)
       };
 
       setUserData(updatedUserData);
@@ -604,6 +649,123 @@ const ServiceProviderProfileSection: React.FC<ServiceProviderProfileSectionProps
     
     return userDataChanged || bankDetailsChanged || slotsChanged;
   }, [userData, originalData, bankDetails, originalBankDetails, morningSlots, originalMorningSlots, eveningSlots, originalEveningSlots, isEditing]);
+
+  const openNewAddressEditor = () => {
+    setEditingAddressIndex(null);
+    setAddressName("");
+    setAddressText("");
+    setAddressCoordinates(null);
+    setIsAddressEditorVisible(true);
+  };
+
+  const openAddressEditor = (index: number) => {
+    const savedLocation = savedLocations[index];
+    const savedAddress = savedLocation?.location?.address?.[0];
+    if (!savedLocation || !savedAddress) return;
+
+    const lat = savedLocation.location.lat || savedAddress.geometry?.location?.lat || 0;
+    const lng = savedLocation.location.lng || savedAddress.geometry?.location?.lng || 0;
+    setEditingAddressIndex(index);
+    setAddressName(savedLocation.name);
+    setAddressText(toProfileInputString(savedAddress.formatted_address));
+    setAddressCoordinates({
+      lat,
+      lng,
+      addressComponents: savedAddress.address_components || [],
+      placeId: savedAddress.place_id,
+    });
+    setIsAddressEditorVisible(true);
+  };
+
+  const handleAddressLocationSelected = (location: SelectedLocation) => {
+    const selectedAddress = Array.isArray(location.address) ? location.address[0] : null;
+    const formattedAddress = toProfileInputString(selectedAddress?.formatted_address);
+    if (!formattedAddress) return;
+
+    setAddressText(formattedAddress);
+    setAddressCoordinates({
+      lat: location.lat,
+      lng: location.lng,
+      addressComponents: Array.isArray(selectedAddress?.address_components)
+        ? selectedAddress.address_components
+        : [],
+      placeId: toProfileInputString(selectedAddress?.place_id) || undefined,
+    });
+  };
+
+  const handleSaveAddress = async () => {
+    if (!userId) return;
+    const trimmedName = addressName.trim();
+    const trimmedAddress = addressText.trim();
+    if (!trimmedName || !trimmedAddress) {
+      Alert.alert("Address required", "Enter an address name and address.");
+      return;
+    }
+
+    setIsSavingAddress(true);
+    try {
+      const settingsResponse = await preferenceInstance.get(`/api/user-settings/${userId}`);
+      const settings = Array.isArray(settingsResponse.data)
+        ? settingsResponse.data[0]
+        : settingsResponse.data;
+      const existingLocations = Array.isArray(settings?.savedLocations)
+        ? settings.savedLocations as SavedProviderLocation[]
+        : [];
+
+      if (!settings) {
+        await preferenceInstance.post("/api/user-settings", {
+          customerId: userId,
+          savedLocations: [],
+        });
+      }
+
+      const previousLocation =
+        editingAddressIndex === null ? undefined : existingLocations[editingAddressIndex];
+      const previousAddress = previousLocation?.location?.address?.[0];
+      const lat = addressCoordinates?.lat ?? 0;
+      const lng = addressCoordinates?.lng ?? 0;
+      const savedLocation: SavedProviderLocation = {
+        ...previousLocation,
+        name: trimmedName,
+        location: {
+          ...previousLocation?.location,
+          lat,
+          lng,
+          address: [{
+            ...previousAddress,
+            formatted_address: trimmedAddress,
+            address_components: addressCoordinates?.addressComponents || [],
+            geometry: { location: { lat, lng } },
+            place_id:
+              addressCoordinates?.placeId ||
+              previousAddress?.place_id ||
+              `manual_${userId}_${Date.now()}`,
+          }],
+        },
+      };
+      const updatedLocations = [...existingLocations];
+      if (editingAddressIndex === null) {
+        updatedLocations.push(savedLocation);
+      } else {
+        updatedLocations[editingAddressIndex] = savedLocation;
+      }
+
+      await preferenceInstance.put(`/api/user-settings/${userId}`, {
+        customerId: userId,
+        savedLocations: updatedLocations,
+      });
+
+      setSavedLocations(updatedLocations);
+      setIsAddressEditorVisible(false);
+      setIsLocationPickerVisible(false);
+      Alert.alert("Success", "Address saved successfully");
+    } catch (error) {
+      console.error("Failed to save provider address:", error);
+      Alert.alert("Error", "Failed to save address");
+    } finally {
+      setIsSavingAddress(false);
+    }
+  };
 
   const handleSave = async () => {
     if (!userId) return;
@@ -781,6 +943,8 @@ const ServiceProviderProfileSection: React.FC<ServiceProviderProfileSectionProps
     setMorningSlots(originalMorningSlots);
     setEveningSlots(originalEveningSlots);
     setIfscValidation({ loading: false, error: '', bankName: '' });
+    setIsAddressEditorVisible(false);
+    setIsLocationPickerVisible(false);
   };
 
   const toggleSection = (section: keyof typeof expandedSections) => {
@@ -856,7 +1020,7 @@ const ServiceProviderProfileSection: React.FC<ServiceProviderProfileSectionProps
       <Text style={styles.inputLabel}>{label}</Text>
       <TextInput
         style={[styles.input, !editable && styles.inputReadOnly]}
-        value={value}
+        value={toProfileInputString(value)}
         onChangeText={onChangeText}
         editable={editable}
         keyboardType={keyboardType}
@@ -976,7 +1140,7 @@ const ServiceProviderProfileSection: React.FC<ServiceProviderProfileSectionProps
                   <View style={styles.phoneInputContainer}>
                     <TextInput
                       style={[styles.input, styles.phoneInput, !isEditing && styles.inputReadOnly]}
-                      value={userData.contactNumber}
+                      value={toProfileInputString(userData.contactNumber)}
                       onChangeText={handleContactNumberChange}
                       editable={isEditing}
                       keyboardType="phone-pad"
@@ -1005,7 +1169,7 @@ const ServiceProviderProfileSection: React.FC<ServiceProviderProfileSectionProps
                   <View style={styles.phoneInputContainer}>
                     <TextInput
                       style={[styles.input, styles.phoneInput, !isEditing && styles.inputReadOnly]}
-                      value={userData.altContactNumber}
+                      value={toProfileInputString(userData.altContactNumber)}
                       onChangeText={handleAltContactNumberChange}
                       editable={isEditing}
                       keyboardType="phone-pad"
@@ -1034,7 +1198,7 @@ const ServiceProviderProfileSection: React.FC<ServiceProviderProfileSectionProps
                   {isEditing ? (
                     <View style={styles.pickerContainer}>
                       <Picker
-                        selectedValue={userData.gender}
+                        selectedValue={toProfileInputString(userData.gender)}
                         onValueChange={(value) => setUserData(prev => ({ ...prev, gender: value }))}
                       >
                         <Picker.Item label="Select Gender" value="" />
@@ -1225,7 +1389,7 @@ const ServiceProviderProfileSection: React.FC<ServiceProviderProfileSectionProps
                   <Text style={styles.inputLabel}>Account Number</Text>
                   <TextInput
                     style={[styles.input, !isEditing && styles.inputReadOnly]}
-                    value={bankDetails.accountNumber}
+                    value={toProfileInputString(bankDetails.accountNumber)}
                     onChangeText={handleAccountNumberChange}
                     editable={isEditing}
                     keyboardType="numeric"
@@ -1265,7 +1429,7 @@ const ServiceProviderProfileSection: React.FC<ServiceProviderProfileSectionProps
                   <View style={styles.ifscInputContainer}>
                     <TextInput
                       style={[styles.input, styles.ifscInput, !isEditing && styles.inputReadOnly]}
-                      value={bankDetails.ifscCode}
+                      value={toProfileInputString(bankDetails.ifscCode)}
                       onChangeText={handleIFSCCodeChange}
                       editable={isEditing}
                       placeholder="Enter IFSC code (e.g., SBIN0001234)"
@@ -1465,6 +1629,108 @@ const ServiceProviderProfileSection: React.FC<ServiceProviderProfileSectionProps
                     </Text>
                   </View>
                 )}
+
+                <View style={styles.addressCard}>
+                  <View style={styles.addressHeader}>
+                    <Icon name="bookmark" size={16} color="#1976d2" />
+                    <Text style={styles.addressTitle}>Additional Addresses</Text>
+                    {isEditing && (
+                      <TouchableOpacity
+                        style={styles.addAddressButton}
+                        onPress={openNewAddressEditor}
+                      >
+                        <Icon name="add" size={18} color="#fff" />
+                        <Text style={styles.addAddressButtonText}>Add</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+
+                  {savedLocations.length === 0 ? (
+                    <Text style={styles.noDataText}>No additional addresses saved</Text>
+                  ) : (
+                    savedLocations.map((location, index) => {
+                      const formattedAddress = location.location.address[0]?.formatted_address;
+                      return (
+                        <View key={toProfileInputString(location._id) || `saved-address-${index}`} style={styles.savedAddressRow}>
+                          <View style={styles.savedAddressDetails}>
+                            <Text style={styles.addressTitle}>{location.name}</Text>
+                            <Text style={styles.addressText}>
+                              {toProfileInputString(formattedAddress)}
+                            </Text>
+                          </View>
+                          {isEditing && (
+                            <TouchableOpacity
+                              style={styles.addressActionButton}
+                              onPress={() => openAddressEditor(index)}
+                              accessibilityLabel={`Edit ${location.name} address`}
+                            >
+                              <Icon name="edit" size={18} color="#1976d2" />
+                            </TouchableOpacity>
+                          )}
+                        </View>
+                      );
+                    })
+                  )}
+                </View>
+
+                {isEditing && isAddressEditorVisible && (
+                  <View style={styles.addressEditor}>
+                    <Text style={styles.addressTitle}>
+                      {editingAddressIndex === null ? "Add address" : "Edit address"}
+                    </Text>
+                    <View style={styles.inputContainer}>
+                      <Text style={styles.inputLabel}>Address name</Text>
+                      <TextInput
+                        style={styles.input}
+                        value={addressName}
+                        onChangeText={setAddressName}
+                        placeholder="e.g. Work, Alternate location"
+                        maxLength={40}
+                      />
+                    </View>
+                    <View style={styles.inputContainer}>
+                      <Text style={styles.inputLabel}>Address</Text>
+                      <TextInput
+                        style={[styles.input, styles.multilineAddressInput]}
+                        value={addressText}
+                        onChangeText={(text) => {
+                          setAddressText(text);
+                          setAddressCoordinates(null);
+                        }}
+                        placeholder="Type the full address"
+                        multiline
+                        textAlignVertical="top"
+                      />
+                    </View>
+                    <TouchableOpacity
+                      style={styles.selectLocationButton}
+                      onPress={() => setIsLocationPickerVisible(true)}
+                    >
+                      <Icon name="map" size={18} color="#1976d2" />
+                      <Text style={styles.selectLocationButtonText}>Choose from map</Text>
+                    </TouchableOpacity>
+                    <View style={styles.addressEditorActions}>
+                      <TouchableOpacity
+                        style={styles.cancelButton}
+                        onPress={() => setIsAddressEditorVisible(false)}
+                        disabled={isSavingAddress}
+                      >
+                        <Text style={styles.cancelButtonText}>Cancel</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={styles.saveButton}
+                        onPress={handleSaveAddress}
+                        disabled={isSavingAddress}
+                      >
+                        {isSavingAddress ? (
+                          <ActivityIndicator size="small" color="#fff" />
+                        ) : (
+                          <Text style={styles.saveButtonText}>Save Address</Text>
+                        )}
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                )}
               </View>
             )}
           </View>
@@ -1528,6 +1794,38 @@ const ServiceProviderProfileSection: React.FC<ServiceProviderProfileSectionProps
           )}
         </View>
       </ScrollView>
+      <Modal
+        visible={isLocationPickerVisible}
+        animationType="slide"
+        onRequestClose={() => setIsLocationPickerVisible(false)}
+      >
+        <View style={styles.locationPickerModal}>
+          <View style={styles.locationPickerHeader}>
+            <Text style={styles.addressTitle}>Choose address location</Text>
+            <TouchableOpacity
+              onPress={() => setIsLocationPickerVisible(false)}
+              accessibilityLabel="Close location selector"
+            >
+              <Icon name="close" size={24} color="#333" />
+            </TouchableOpacity>
+          </View>
+          <MapComponent
+            style={styles.mapSelector}
+            initialCenter={
+              addressCoordinates
+                ? { lat: addressCoordinates.lat, lng: addressCoordinates.lng }
+                : null
+            }
+            onLocationSelect={handleAddressLocationSelected}
+          />
+          <TouchableOpacity
+            style={styles.mapDoneButton}
+            onPress={() => setIsLocationPickerVisible(false)}
+          >
+            <Text style={styles.saveButtonText}>Use selected location</Text>
+          </TouchableOpacity>
+        </View>
+      </Modal>
     </KeyboardAvoidingView>
   );
 };
@@ -1865,11 +2163,89 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
     color: '#333',
+    flex: 1,
   },
   addressText: {
     fontSize: 13,
     color: '#666',
     marginBottom: 4,
+  },
+  addAddressButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 16,
+    backgroundColor: '#1976d2',
+  },
+  addAddressButtonText: {
+    color: '#fff',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  savedAddressRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderTopWidth: 1,
+    borderTopColor: '#e0e0e0',
+    paddingTop: 12,
+    marginTop: 12,
+  },
+  savedAddressDetails: {
+    flex: 1,
+  },
+  addressActionButton: {
+    padding: 8,
+  },
+  addressEditor: {
+    backgroundColor: '#fff',
+    padding: 16,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#d8e6f4',
+  },
+  multilineAddressInput: {
+    minHeight: 90,
+  },
+  selectLocationButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    alignSelf: 'flex-start',
+    paddingVertical: 8,
+  },
+  selectLocationButtonText: {
+    color: '#1976d2',
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  addressEditorActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 12,
+    marginTop: 12,
+  },
+  locationPickerModal: {
+    flex: 1,
+    padding: 12,
+    backgroundColor: '#f5f5f5',
+  },
+  locationPickerHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 12,
+  },
+  mapSelector: {
+    flex: 1,
+  },
+  mapDoneButton: {
+    alignItems: 'center',
+    backgroundColor: '#1976d2',
+    paddingVertical: 12,
+    marginTop: 12,
+    borderRadius: 8,
   },
   infoRow: {
     flexDirection: 'row',
