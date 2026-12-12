@@ -15,6 +15,7 @@ import {
   InteractionManager,
   ActivityIndicator,
   SafeAreaView,
+  Linking,
 } from 'react-native';
 import { Text, TextInput } from '../theme/BrandTypography';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -471,6 +472,32 @@ const Settings: React.FC<SettingsProps> = ({ onBack }) => {
               showSwitch
               switchValue={compactMode}
               onSwitchChange={setCompactMode}
+              isLast
+            />
+          </View>
+        </View>
+
+        <View style={styles.section}>
+          <SectionHeader title="Permissions" />
+          <View style={cardStyle}>
+            <SettingItem
+              icon="location-on"
+              label="Location Services"
+              iconBg={isDarkMode ? '#1e3a5f' : '#dbeafe'}
+              value="Manage"
+              onPress={() => {
+                Alert.alert(
+                  'Location Permissions',
+                  'To enable location services:\n\n1. Open device Settings\n2. Tap ServEaso\n3. Tap Permissions\n4. Enable Location\n\nLocation helps find nearby service providers and set your service address.',
+                  [
+                    { text: 'Cancel', style: 'cancel' },
+                    { 
+                      text: 'Open Settings', 
+                      onPress: () => Linking.openSettings()
+                    },
+                  ]
+                );
+              }}
               isLast
             />
           </View>
