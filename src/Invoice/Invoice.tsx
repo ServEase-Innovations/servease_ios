@@ -326,14 +326,6 @@ const Invoice: React.FC<InvoiceProps> = ({ booking, onClose, variant = 'full' })
     return Platform.OS === 'android' && Platform.Version >= 33;
   };
 
-  const openAppSettings = (): void => {
-    if (Platform.OS === 'android') {
-      Linking.openSettings();
-    } else {
-      Linking.openURL('app-settings:');
-    }
-  };
-
   const requestStoragePermission = async (): Promise<boolean> => {
     if (Platform.OS !== 'android') return true;
     
@@ -407,10 +399,9 @@ const Invoice: React.FC<InvoiceProps> = ({ booking, onClose, variant = 'full' })
       if (!hasPermission) {
         Alert.alert(
           'Permission Required',
-          'Storage permission is needed to save invoices. Please grant permission in settings.',
+          'Storage permission is needed to save invoices. You can enable it in your device Settings under Apps > ServEaso > Permissions.',
           [
-            { text: 'Cancel', style: 'cancel' },
-            { text: 'Open Settings', onPress: () => openAppSettings() },
+            { text: 'OK', style: 'default' },
           ]
         );
         return;

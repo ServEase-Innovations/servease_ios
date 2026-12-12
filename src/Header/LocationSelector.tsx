@@ -553,15 +553,11 @@ const LocationSelector: React.FC<LocationSelectorProps> = ({
     if (permissionDeniedPermanently) {
       Alert.alert(
         t('common.permissionRequired'),
-        t('locationSelector.permissionDeniedMessage'),
+        t('locationSelector.permissionDeniedMessage') + '\n\nYou can enable location access anytime in your device Settings.',
         [
           {
-            text: t('common.openSettings'),
-            onPress: () => handleOpenSettings(),
-          },
-          {
-            text: t('common.cancel'),
-            style: "cancel",
+            text: t('common.ok'),
+            style: "default",
           },
         ]
       );
@@ -593,15 +589,11 @@ const LocationSelector: React.FC<LocationSelectorProps> = ({
           setPermissionDeniedPermanently(true);
           Alert.alert(
             t('common.permissionRequired'),
-            t('locationSelector.permissionRequiredMessage'),
+            t('locationSelector.permissionRequiredMessage') + '\n\nTo use location features, you can enable access in your device Settings under Apps > ServEaso > Permissions.',
             [
               {
-                text: t('common.openSettings'),
-                onPress: () => handleOpenSettings(),
-              },
-              {
-                text: t('common.cancel'),
-                style: "cancel",
+                text: t('common.ok'),
+                style: "default",
               },
             ]
           );
@@ -630,13 +622,9 @@ const LocationSelector: React.FC<LocationSelectorProps> = ({
         if (locationMode !== "high_accuracy") {
           Alert.alert(
             t('locationSelector.highAccuracyRecommended'),
-            t('locationSelector.highAccuracyMessage'),
+            t('locationSelector.highAccuracyMessage') + '\n\nYou can enable high accuracy mode in your device Settings > Location.',
             [
-              {
-                text: t('common.openSettings'),
-                onPress: () => handleOpenSettings(),
-              },
-              { text: t('common.continue'), onPress: () => {} },
+              { text: t('common.ok'), onPress: () => {} },
             ]
           );
         }
@@ -656,19 +644,6 @@ const LocationSelector: React.FC<LocationSelectorProps> = ({
     } catch (err) {
       console.warn("Error checking location services:", err);
       return false;
-    }
-  };
-
-  const handleOpenSettings = async () => {
-    if (Platform.OS === 'android') {
-      try {
-        await Linking.sendIntent('android.settings.LOCATION_SOURCE_SETTINGS');
-      } catch (error) {
-        console.warn('Error opening location settings:', error);
-        await Linking.openSettings();
-      }
-    } else {
-      await Linking.openSettings();
     }
   };
 
@@ -835,15 +810,11 @@ const LocationSelector: React.FC<LocationSelectorProps> = ({
       if (!servicesEnabled) {
         Alert.alert(
           t('locationSelector.locationServicesDisabled'),
-          t('locationSelector.pleaseEnableLocation'),
+          t('locationSelector.pleaseEnableLocation') + '\n\nYou can enable Location Services in your device Settings.',
           [
-            {
-              text: t('common.enable'),
-              onPress: () => handleOpenSettings(),
-            },
             { 
-              text: t('common.cancel'), 
-              style: "cancel",
+              text: t('common.ok'), 
+              style: "default",
               onPress: () => {
                 setShowGPSButton(true);
                 setIsCheckingLocation(false);

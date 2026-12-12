@@ -281,18 +281,8 @@ const TrackAddress: React.FC<TrackAddressProps> = ({
         
         Alert.alert(
           'Location Error',
-          'Unable to get your current location. Please enable location services and try again.',
+          'Unable to get your current location. Please enable Location Services in your device Settings and try again.',
           [
-            {
-              text: 'Open Settings',
-              onPress: () => {
-                if (Platform.OS === 'ios') {
-                  Linking.openURL('app-settings:');
-                } else {
-                  Linking.openSettings();
-                }
-              },
-            },
             { text: 'Close', onPress: onClose },
           ]
         );

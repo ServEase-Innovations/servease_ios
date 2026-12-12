@@ -176,13 +176,9 @@ const Registration: React.FC<RegistrationProps> = ({ onBackToLogin }) => {
         if (locationMode !== 'high_accuracy') {
           Alert.alert(
             'High Accuracy Recommended',
-            'For best results, please enable high accuracy location mode in your device settings.',
+            'For best results, please enable high accuracy location mode in your device Settings > Location.',
             [
-              {
-                text: 'Open Settings',
-                onPress: () => NativeModules.LocationSettings.openLocationSettings(),
-              },
-              { text: 'Continue Anyway', onPress: () => {} },
+              { text: 'OK', onPress: () => {} },
             ]
           );
         }
@@ -276,13 +272,9 @@ const Registration: React.FC<RegistrationProps> = ({ onBackToLogin }) => {
       if (!hasPermission) {
         Alert.alert(
           'Permission Required',
-          'Location access is required for this feature. Please enable it in settings.',
+          'Location access is needed for this feature. You can enable it in your device Settings under Apps > ServEaso > Permissions.',
           [
-            {
-              text: 'Open Settings',
-              onPress: () => NativeModules.LocationSettings.openLocationSettings(),
-            },
-            { text: 'Cancel', style: 'cancel' },
+            { text: 'OK', style: 'default' },
           ]
         );
         return;
@@ -292,13 +284,9 @@ const Registration: React.FC<RegistrationProps> = ({ onBackToLogin }) => {
       if (!servicesEnabled) {
         Alert.alert(
           'Location Services Disabled',
-          'Please enable location services to continue.',
+          'Please enable Location Services in your device Settings to continue.',
           [
-            {
-              text: 'Enable',
-              onPress: () => NativeModules.LocationSettings.showLocationSettingsDialog(),
-            },
-            { text: 'Cancel', style: 'cancel' },
+            { text: 'OK', style: 'default' },
           ]
         );
         setShowGPSButton(true);
@@ -313,11 +301,6 @@ const Registration: React.FC<RegistrationProps> = ({ onBackToLogin }) => {
     } finally {
       setLocationLoading(false);
     }
-  };
-
-  const handleOpenSettings = async () => {
-    await Linking.openSettings();
-    fetchLocationWithChecks();
   };
 
   const handleBackLogin = () => {
@@ -878,13 +861,7 @@ const Registration: React.FC<RegistrationProps> = ({ onBackToLogin }) => {
                       <View style={styles.statusContainer}>
                         <Icon name="location-off" size={50} color="red" />
                         <Text style={styles.statusText}>Location services are disabled</Text>
-                        <View style={styles.button}>
-                          <Button
-                            title="Enable Location Services"
-                            onPress={handleOpenSettings}
-                            color="#007BFF"
-                          />
-                        </View>
+                        <Text style={styles.statusSubtext}>Please enable Location Services in your device Settings to continue.</Text>
                       </View>
                     ) : (
                       <>

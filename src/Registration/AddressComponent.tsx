@@ -566,10 +566,9 @@ const AddressComponent = forwardRef<AddressComponentHandle, AddressComponentProp
         if (!(await requestLocationPermission())) {
           Alert.alert(
             'Permission Required',
-            'Location permission is required to fetch your current location.',
+            'Location access is needed to fetch your current location. You can enable it in your device Settings under Apps > ServEaso > Permissions.',
             [
-              { text: 'Open Settings', onPress: () => Linking.openSettings() },
-              { text: 'Cancel', style: 'cancel' },
+              { text: 'OK', style: 'default' },
             ]
           );
           return;

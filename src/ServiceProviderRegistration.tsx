@@ -565,9 +565,8 @@ const ServiceProviderRegistration: React.FC<RegistrationProps> = ({
     try {
       const hasPermission = await requestLocationPermission();
       if (!hasPermission) {
-        Alert.alert("Permission Required", "Location permission is required.", [
-          { text: "Open Settings", onPress: () => Linking.openSettings() },
-          { text: "Cancel", style: "cancel" }
+        Alert.alert("Permission Required", "Location access is needed to fetch your current location. You can enable it in your device Settings under Apps > ServEaso > Permissions.", [
+          { text: "OK", style: "default" }
         ]);
         return;
       }

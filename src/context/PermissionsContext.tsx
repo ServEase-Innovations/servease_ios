@@ -9,7 +9,6 @@ interface PermissionsContextType {
   requestNotificationPermission: () => Promise<boolean>;
   checkLocationPermission: () => Promise<boolean>;
   checkNotificationPermission: () => Promise<boolean>;
-  openSettings: () => void;
 }
 
 const PermissionsContext = createContext<PermissionsContextType | undefined>(undefined);
@@ -100,10 +99,9 @@ export const PermissionsProvider: React.FC<{ children: React.ReactNode }> = ({ c
         setLocationPermission('blocked');
         Alert.alert(
           'Permission Required',
-          'Location permission is blocked. Please enable it in Settings to find nearby service providers.',
+          'Location access is needed to find nearby service providers. You can enable it anytime in your device Settings under Apps > ServEaso > Permissions.',
           [
-            { text: 'Cancel', style: 'cancel' },
-            { text: 'Open Settings', onPress: () => Linking.openSettings() },
+            { text: 'OK', style: 'default' },
           ]
         );
         return false;
@@ -118,10 +116,9 @@ export const PermissionsProvider: React.FC<{ children: React.ReactNode }> = ({ c
       if (result === RESULTS.BLOCKED) {
         Alert.alert(
           'Permission Required',
-          'Location permission is blocked. Please enable it in Settings to find nearby service providers.',
+          'Location access is needed to find nearby service providers. You can enable it anytime in your device Settings under Apps > ServEaso > Permissions.',
           [
-            { text: 'Cancel', style: 'cancel' },
-            { text: 'Open Settings', onPress: () => Linking.openSettings() },
+            { text: 'OK', style: 'default' },
           ]
         );
       }
@@ -156,10 +153,9 @@ export const PermissionsProvider: React.FC<{ children: React.ReactNode }> = ({ c
         setNotificationPermission('blocked');
         Alert.alert(
           'Permission Required',
-          'Notification permission is blocked. Please enable it in Settings to receive booking updates.',
+          'Notification access is needed to receive booking updates. You can enable it anytime in your device Settings under Apps > ServEaso > Permissions.',
           [
-            { text: 'Cancel', style: 'cancel' },
-            { text: 'Open Settings', onPress: () => Linking.openSettings() },
+            { text: 'OK', style: 'default' },
           ]
         );
         return false;
@@ -174,10 +170,9 @@ export const PermissionsProvider: React.FC<{ children: React.ReactNode }> = ({ c
       if (result === RESULTS.BLOCKED) {
         Alert.alert(
           'Permission Required',
-          'Notification permission is blocked. Please enable it in Settings to receive booking updates.',
+          'Notification access is needed to receive booking updates. You can enable it anytime in your device Settings under Apps > ServEaso > Permissions.',
           [
-            { text: 'Cancel', style: 'cancel' },
-            { text: 'Open Settings', onPress: () => Linking.openSettings() },
+            { text: 'OK', style: 'default' },
           ]
         );
       }
@@ -188,10 +183,6 @@ export const PermissionsProvider: React.FC<{ children: React.ReactNode }> = ({ c
       setNotificationPermission('error');
       return false;
     }
-  };
-
-  const openSettings = () => {
-    Linking.openSettings();
   };
 
   // Check permissions on mount
@@ -207,7 +198,6 @@ export const PermissionsProvider: React.FC<{ children: React.ReactNode }> = ({ c
     requestNotificationPermission,
     checkLocationPermission,
     checkNotificationPermission,
-    openSettings,
   };
 
   return (
