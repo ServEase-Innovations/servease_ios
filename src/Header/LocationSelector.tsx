@@ -1313,24 +1313,17 @@ const LocationSelector: React.FC<LocationSelectorProps> = ({
               {t('locationSelector.locationServicesDisabled')}
             </Text>
             <Text style={[styles.statusText, { fontSize: 14, marginTop: 8, color: colors.textSecondary }]}>
-              {t('locationSelector.pleaseEnableLocation')}
+              {t('locationSelector.pleaseEnableLocation')} {'\n'}
+              You can enable it in your device Settings under Location.
             </Text>
           </View>
           <View style={styles.buttonContainer}>
             <TouchableOpacity
               style={[styles.primaryModalButton, { backgroundColor: colors.primary }]}
-              onPress={handleOpenSettings}
-            >
-              <MaterialIcon name="settings" size={16} color="#ffffff" style={{ marginRight: 8 }} />
-              <Text style={[styles.primaryModalButtonText, { fontSize: fontSizes.buttonText }]}>
-                {t('locationSelector.enableDeviceLocation')}
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.secondaryModalButton, { borderColor: colors.border, backgroundColor: colors.surface }]}
               onPress={() => setLocationMethod('manual')}
             >
-              <Text style={[styles.secondaryModalButtonText, { color: colors.text, fontSize: fontSizes.buttonText }]}>
+              <MaterialIcon name="search" size={16} color="#ffffff" style={{ marginRight: 8 }} />
+              <Text style={[styles.primaryModalButtonText, { fontSize: fontSizes.buttonText }]}>
                 {t('locationSelector.switchToManualSearch')}
               </Text>
             </TouchableOpacity>

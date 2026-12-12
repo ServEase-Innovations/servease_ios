@@ -173,11 +173,6 @@ export const FetchLocation: React.FC<FetchLocationProps> = ({
     await fetchLocationWithChecks();
   };
 
-  const handleOpenSettings = async () => {
-    await Linking.openSettings();
-    handleLocationRefresh();
-  };
-
   const handleLocationSave = () => {
     if (address && latitude && longitude) {
       onLocationSelect(address, latitude, longitude);
@@ -216,13 +211,7 @@ export const FetchLocation: React.FC<FetchLocationProps> = ({
             <View style={styles.statusContainer}>
               <MaterialIcons name="location-off" size={50} color="red" />
               <Text style={styles.statusText}>Location services are disabled</Text>
-              <View style={styles.button}>
-                <Button
-                  title="Enable Location Services"
-                  onPress={handleOpenSettings}
-                  color="#007BFF"
-                />
-              </View>
+              <Text style={styles.statusSubtext}>Please enable Location Services in your device Settings to continue.</Text>
             </View>
           ) : (
             <>
