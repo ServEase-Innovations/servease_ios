@@ -8,6 +8,8 @@ import {
   useWindowDimensions,
   Animated,
   type TextProps,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   Linking,
   Image,
   Text,
@@ -106,7 +108,7 @@ const HomePage: React.FC<ChildComponentProps> = ({
 
   const [open, setOpen] = useState(false);
   const [driverBookingOpen, setDriverBookingOpen] = useState(false);
-  const [selectedType, setSelectedtype] = useState("");
+  const [selectedType, setSelectedtype] = useState<ServiceType | "">("");
   const [selectedRadioButtonValue, setSelectedRadioButtonValue] = useState("");
   const [startDate, setStartDate] = useState<string | null>(null);
   const [endDate, setEndDate] = useState<string | null>(null);
@@ -115,7 +117,9 @@ const HomePage: React.FC<ChildComponentProps> = ({
   const [showRegistration, setShowRegistration] = useState(false);
   const registrationResumeChecked = useRef(false);
   const [serviceDetailsOpen, setServiceDetailsOpen] = useState(false);
-  const [selectedServiceType, setSelectedServiceType] = useState<"cook" | "maid" | "babycare" | null>(null);
+  const [selectedServiceType, setSelectedServiceType] = useState<
+    "cook" | "maid" | "babycare" | "driver" | null
+  >(null);
   const [showMaidServiceDialog, setShowMaidServiceDialog] = useState(false);
   const [showNannyServicesDialog, setShowNannyServicesDialog] = useState(false);
   const [showCookDialog, setShowCookDialog] = useState(false);
@@ -123,6 +127,18 @@ const HomePage: React.FC<ChildComponentProps> = ({
   const [showServicesDialog, setShowServicesDialog] = useState(false);
   const [showHowItWorks, setShowHowItWorks] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [displayedStats, setDisplayedStats] = useState({
+    homes: "50k+",
+    pros: "2000+",
+    rating: "4.8/5",
+  });
+  const contentSheetY = useRef(0);
+  const contentSheetLayoutReady = useRef(false);
+  const statsSectionLayout = useRef({ y: 0, height: 0 });
+  const scrollMetrics = useRef({ offset: 0, viewportHeight: 0 });
+  const statsSectionVisible = useRef(false);
+  const statsInterval = useRef<ReturnType<typeof setInterval> | null>(null);
+  const statsTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scrollRef = useRef<ScrollView>(null);
   const scrollY = useRef(new Animated.Value(0)).current;
   const [selectedServiceForDetails, setSelectedServiceForDetails] = useState<ServiceType | null>(null);
@@ -188,6 +204,7 @@ const HomePage: React.FC<ChildComponentProps> = ({
   const visibleServices = isServiceProvider
     ? filteredServices.filter((service) => service.key !== "DRIVER")
     : filteredServices;
+
   const serviceProviderId = appUser?.serviceProviderId
     ? Number(appUser.serviceProviderId)
     : null;
@@ -212,6 +229,60 @@ const HomePage: React.FC<ChildComponentProps> = ({
     if (serviceKey === "DRIVER") return "Driver";
     return t("home.services.caregiver");
   };
+
+  const clearStatsTimers = () => {
+    if (statsInterval.current) {
+      clearInterval(statsInterval.current);
+      statsInterval.current = null;
+    }
+    if (statsTimeout.current) {
+      clearTimeout(statsTimeout.current);
+      statsTimeout.current = null;
+    }
+  };
+
+  const startStatsRandomCount = () => {
+    clearStatsTimers();
+    setDisplayedStats({ homes: "0+", pros: "0+", rating: "0.0/5" });
+
+    statsInterval.current = setInterval(() => {
+      setDisplayedStats({
+        homes: `${Math.floor(Math.random() * 50000).toLocaleString()}+`,
+        pros: `${Math.floor(Math.random() * 2000).toLocaleString()}+`,
+        rating: `${(Math.random() * 5).toFixed(1)}/5`,
+      });
+    }, 110);
+
+    statsTimeout.current = setTimeout(() => {
+      clearStatsTimers();
+      setDisplayedStats({ homes: "50k+", pros: "2000+", rating: "4.8/5" });
+    }, 5000);
+  };
+
+  const checkStatsSectionVisibility = () => {
+    if (
+      !contentSheetLayoutReady.current ||
+      statsSectionLayout.current.height <= 0 ||
+      scrollMetrics.current.viewportHeight <= 0
+    ) {
+      return;
+    }
+
+    const statsTop = contentSheetY.current + statsSectionLayout.current.y;
+    const statsBottom = statsTop + statsSectionLayout.current.height;
+    const viewportTop = scrollMetrics.current.offset;
+    const viewportBottom = viewportTop + scrollMetrics.current.viewportHeight;
+    const isVisible = statsTop < viewportBottom && statsBottom > viewportTop;
+
+    if (isVisible && !statsSectionVisible.current) {
+      statsSectionVisible.current = true;
+      startStatsRandomCount();
+    } else if (!isVisible) {
+      statsSectionVisible.current = false;
+    }
+  };
+
+  useEffect(() => () => clearStatsTimers(), []);
 
   const isServiceInactiveForProvider = (serviceKey: ServiceType) =>
     isServiceProvider &&
@@ -355,7 +426,8 @@ const HomePage: React.FC<ChildComponentProps> = ({
 
   const handleLearnMore = (service: ServiceType) => {
     if (service === "DRIVER") {
-      setDriverBookingOpen(true);
+      setSelectedServiceType("driver");
+      setServiceDetailsOpen(true);
       return;
     }
     if (service === "COOK") setSelectedServiceType("cook");
@@ -461,9 +533,22 @@ const HomePage: React.FC<ChildComponentProps> = ({
         contentContainerStyle={{ flexGrow: 1, paddingBottom: mobileTabBarClearance }}
         showsVerticalScrollIndicator={false}
         scrollEventThrottle={16}
+        onLayout={(event) => {
+          scrollMetrics.current.viewportHeight = event.nativeEvent.layout.height;
+          checkStatsSectionVisibility();
+        }}
         onScroll={Animated.event(
           [{ nativeEvent: { contentOffset: { y: scrollY } } }],
-          { useNativeDriver: false }
+          {
+            useNativeDriver: false,
+            listener: (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+              scrollMetrics.current = {
+                offset: event.nativeEvent.contentOffset.y,
+                viewportHeight: event.nativeEvent.layoutMeasurement.height,
+              };
+              checkStatsSectionVisibility();
+            },
+          }
         )}
       >
         {/* Hero section on white background below the sticky location header */}
@@ -536,7 +621,14 @@ const HomePage: React.FC<ChildComponentProps> = ({
         </View>
 
         {/* Content Section (seamless with the area under the header) */}
-        <View style={[dynamicStyles.whiteContentSection, styles.contentSheet]}>
+        <View
+          style={[dynamicStyles.whiteContentSection, styles.contentSheet]}
+          onLayout={(event) => {
+            contentSheetY.current = event.nativeEvent.layout.y;
+            contentSheetLayoutReady.current = true;
+            checkStatsSectionVisibility();
+          }}
+        >
           {/* What Service Section */}
           <View style={styles.sectionHeaderRow}>
             <View style={styles.sectionHeaderText}>
@@ -711,7 +803,16 @@ const HomePage: React.FC<ChildComponentProps> = ({
           ) : null}
 
           {/* Stats: single row on iOS and Android (stacked only on very small screens) */}
-          <View style={[styles.statsRow, isNarrowLayout && styles.statsRowNarrow]}>
+          <View
+            style={[styles.statsRow, isNarrowLayout && styles.statsRowNarrow]}
+            onLayout={(event) => {
+              statsSectionLayout.current = {
+                y: event.nativeEvent.layout.y,
+                height: event.nativeEvent.layout.height,
+              };
+              checkStatsSectionVisibility();
+            }}
+          >
             <View
               style={[
                 styles.statCell,
@@ -721,7 +822,7 @@ const HomePage: React.FC<ChildComponentProps> = ({
             >
               <View style={styles.statValueRow}>
                 <Text style={[styles.statValue, isCompactStats && styles.statValueCompact, { color: colors.text }]}>
-                  50k+
+                  {displayedStats.homes}
                 </Text>
                 <View style={styles.avatarStack}>
                   {HAPPY_HOME_AVATARS.map((bg, i) => (
@@ -755,7 +856,7 @@ const HomePage: React.FC<ChildComponentProps> = ({
               <View style={styles.statValueRow}>
                 <Icon name="verified" size={isCompactStats ? 22 : 26} color="#1D8CF0" style={styles.statIcon} />
                 <Text style={[styles.statValue, isCompactStats && styles.statValueCompact, { color: colors.text }]}>
-                  2000+
+                  {displayedStats.pros}
                 </Text>
               </View>
               <Text style={[styles.statLabel, isCompactStats && styles.statLabelCompact, { color: colors.textSecondary }]}>
@@ -771,7 +872,7 @@ const HomePage: React.FC<ChildComponentProps> = ({
               <View style={styles.statValueRow}>
                 <Icon name="star" size={isCompactStats ? 22 : 26} color="#F5A623" style={styles.statIcon} />
                 <Text style={[styles.statValue, isCompactStats && styles.statValueCompact, { color: colors.text }]}>
-                  4.8/5
+                  {displayedStats.rating}
                 </Text>
               </View>
               <Text style={[styles.statLabel, isCompactStats && styles.statLabelCompact, { color: colors.textSecondary }]}>
@@ -813,6 +914,7 @@ const HomePage: React.FC<ChildComponentProps> = ({
               endDate={endDate}
               startTime={startTime}
               endTime={endTime}
+              serviceType={selectedType}
               setStartDate={setStartDate}
               setEndDate={setEndDate}
               setStartTime={setStartTime}

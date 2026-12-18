@@ -679,6 +679,7 @@ const ServicesDialog: React.FC<ServicesDialogProps> = ({
             endDate={endDate}
             startTime={startTime}
             endTime={endTime}
+            serviceType={selectedType}
             setStartDate={setStartDate}
             setEndDate={setEndDate}
             setStartTime={setStartTime}

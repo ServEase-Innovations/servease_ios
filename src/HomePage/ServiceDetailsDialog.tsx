@@ -14,6 +14,7 @@ import MaterialIcon from "react-native-vector-icons/MaterialIcons";
 import LinearGradient from "react-native-linear-gradient";
 import { useTranslation } from 'react-i18next';
 import { useTheme } from "../../src/Settings/ThemeContext";
+import { HOME_PAGE_GRADIENT } from "../theme/brandColors";
 
 type ServiceFeature = {
   title?: string;
@@ -30,7 +31,7 @@ type ServiceDetails = {
 interface ServiceDetailsDialogProps {
   open: boolean;
   onClose: () => void;
-  serviceType: "cook" | "maid" | "babycare" | null;
+  serviceType: "cook" | "maid" | "babycare" | "driver" | null;
 }
 
 const ServiceDetailsDialog: React.FC<ServiceDetailsDialogProps> = ({
@@ -41,7 +42,10 @@ const ServiceDetailsDialog: React.FC<ServiceDetailsDialogProps> = ({
   const { t } = useTranslation();
   const { colors, isDarkMode, fontSize } = useTheme();
   
-  const serviceData: Record<"cook" | "maid" | "babycare", ServiceDetails> = {
+  const serviceData: Record<
+    "cook" | "maid" | "babycare" | "driver",
+    ServiceDetails
+  > = {
     maid: {
       title: "Cleaning help",
       description: t('serviceDetails.maid.description'),
@@ -241,6 +245,45 @@ const ServiceDetailsDialog: React.FC<ServiceDetailsDialogProps> = ({
         },
       ],
     },
+    driver: {
+      title: "Professional Driver",
+      description: t('serviceDetails.driver.description', {
+        defaultValue:
+          "ServEase provides a professional driver, not a car. Please book this service only if you have a vehicle available for the driver to use.",
+      }),
+      icon: "🚘",
+      features: [
+        {
+          title: t('serviceDetails.driver.features.vehicle.title', {
+            defaultValue: "Please note",
+          }),
+          items: [
+            t('serviceDetails.driver.features.vehicle.items.0', {
+              defaultValue: "A car is not provided by ServEase.",
+            }),
+            t('serviceDetails.driver.features.vehicle.items.1', {
+              defaultValue:
+                "This service is for customers who already have a car and need a professional driver.",
+            }),
+          ],
+        },
+        {
+          title: t('serviceDetails.driver.features.booking.title', {
+            defaultValue: "Plan your booking",
+          }),
+          items: [
+            t('serviceDetails.driver.features.booking.items.0', {
+              defaultValue:
+                "Choose a booking type and date and time that work for you.",
+            }),
+            t('serviceDetails.driver.features.booking.items.1', {
+              defaultValue:
+                "For on-demand trips, provide pickup and destination locations.",
+            }),
+          ],
+        },
+      ],
+    },
   };
 
   if (!serviceType) return null;
@@ -294,6 +337,7 @@ const ServiceDetailsDialog: React.FC<ServiceDetailsDialogProps> = ({
       borderTopLeftRadius: 36,
       borderTopRightRadius: 36,
       width: "100%",
+      height: "92%",
       maxHeight: "92%",
       overflow: "hidden",
       elevation: 24,
@@ -318,27 +362,29 @@ const ServiceDetailsDialog: React.FC<ServiceDetailsDialogProps> = ({
       borderRadius: 4,
     },
     header: {
-      paddingTop: 10,
-      paddingBottom: 30,
-      paddingHorizontal: 28,
+      paddingTop: 8,
+      paddingBottom: 18,
+      paddingHorizontal: 22,
     },
     headerContent: {
       flexDirection: "row",
-      alignItems: "flex-start",
+      alignItems: "center",
       justifyContent: "space-between",
     },
     headerLeft: {
+      flexDirection: "row",
+      alignItems: "center",
       flex: 1,
-      marginRight: 16,
+      marginRight: 12,
     },
     iconContainer: {
-      width: 72,
-      height: 72,
-      borderRadius: 24,
+      width: 48,
+      height: 48,
+      borderRadius: 16,
       backgroundColor: "rgba(255,255,255,0.3)",
       justifyContent: "center",
       alignItems: "center",
-      marginBottom: 20,
+      marginRight: 14,
       shadowColor: "#000",
       shadowOffset: { width: 0, height: 4 },
       shadowOpacity: 0.15,
@@ -347,50 +393,51 @@ const ServiceDetailsDialog: React.FC<ServiceDetailsDialogProps> = ({
       borderColor: "rgba(255,255,255,0.4)",
     },
     icon: {
-      fontSize: 40,
+      fontSize: 27,
     },
     headerTextContainer: {
-      marginTop: 4,
+      flex: 1,
     },
     headerText: {
       color: "#fff",
       fontWeight: "800",
-      fontSize: fontSizes.header + 8,
-      lineHeight: fontSizes.header + 14,
-      letterSpacing: 0.5,
+      fontSize: fontSizes.header + 4,
+      lineHeight: fontSizes.header + 9,
+      letterSpacing: 0.2,
     },
     headerSubtext: {
       color: "rgba(255,255,255,0.85)",
-      fontSize: fontSizes.description,
-      marginTop: 6,
+      fontSize: fontSizes.description - 1,
+      marginTop: 3,
       fontWeight: "600",
-      letterSpacing: 0.5,
+      letterSpacing: 0.3,
       textTransform: "uppercase",
     },
     closeButton: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
+      width: 36,
+      height: 36,
+      borderRadius: 18,
       backgroundColor: "rgba(255,255,255,0.2)",
       justifyContent: "center",
       alignItems: "center",
     },
     content: {
+      flexGrow: 1,
       paddingHorizontal: 24,
-      paddingTop: 24,
-      paddingBottom: 50,
+      paddingTop: 18,
+      paddingBottom: 48,
     },
     descriptionCard: {
-      backgroundColor: isDarkMode ? "rgba(79, 143, 247, 0.1)" : "#f0f5ff",
+      backgroundColor: colors.primary + "15",
       borderRadius: 20,
       padding: 24,
       marginBottom: 32,
       borderWidth: 1,
-      borderColor: isDarkMode ? "rgba(79, 143, 247, 0.2)" : "#d6e4ff",
+      borderColor: colors.primary + "35",
     },
     description: {
       fontSize: fontSizes.description + 1,
-      color: isDarkMode ? "#e6f0ff" : "#1a365d",
+      color: colors.text,
       lineHeight: (fontSizes.description + 1) * 1.6,
       fontWeight: "500",
     },
@@ -408,7 +455,7 @@ const ServiceDetailsDialog: React.FC<ServiceDetailsDialogProps> = ({
     },
     featureBlock: {
       marginBottom: 24,
-      backgroundColor: isDarkMode ? "#1e1e1e" : "#ffffff",
+      backgroundColor: colors.card,
       borderRadius: 20,
       padding: 20,
       shadowColor: "#000",
@@ -417,7 +464,7 @@ const ServiceDetailsDialog: React.FC<ServiceDetailsDialogProps> = ({
       shadowRadius: 10,
       elevation: 3,
       borderWidth: 1,
-      borderColor: isDarkMode ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.02)",
+      borderColor: colors.border,
     },
     featureTitleRow: {
       flexDirection: "row",
@@ -458,7 +505,7 @@ const ServiceDetailsDialog: React.FC<ServiceDetailsDialogProps> = ({
     },
     listText: {
       fontSize: fontSizes.listText + 1,
-      color: isDarkMode ? "#cccccc" : "#4a5568",
+      color: colors.textSecondary,
       flexShrink: 1,
       lineHeight: (fontSizes.listText + 1) * 1.6,
       fontWeight: "500",
@@ -476,7 +523,7 @@ const ServiceDetailsDialog: React.FC<ServiceDetailsDialogProps> = ({
       <View style={dynamicStyles.overlay}>
         <View style={dynamicStyles.dialog}>
           <LinearGradient
-            colors={isDarkMode ? ["#1a365d", "#0b5bd3", "#2e7de6"] : ["#0b5bd3", "#2e7de6", "#4f8ff7"]}
+            colors={[...HOME_PAGE_GRADIENT]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={dynamicStyles.gradientHeader}
@@ -510,9 +557,12 @@ const ServiceDetailsDialog: React.FC<ServiceDetailsDialogProps> = ({
           </LinearGradient>
 
           {/* Content */}
-          <ScrollView 
-            style={dynamicStyles.content} 
-            showsVerticalScrollIndicator={false}
+          <ScrollView
+            style={{ flex: 1 }}
+            contentContainerStyle={dynamicStyles.content}
+            nestedScrollEnabled
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator
             bounces={true}
           >
             {/* Description Card */}

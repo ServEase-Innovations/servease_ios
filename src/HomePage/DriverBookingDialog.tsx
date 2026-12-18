@@ -9,6 +9,7 @@ import {
   View,
 } from "react-native";
 import Icon from "react-native-vector-icons/MaterialIcons";
+import LinearGradient from "react-native-linear-gradient";
 import dayjs from "dayjs";
 import DribbbleDateTimePicker from "../common/DribbbleDateTimePicker";
 import MapComponent, {
@@ -16,6 +17,7 @@ import MapComponent, {
 } from "../MapComponent/MapComponent";
 import { Text } from "../theme/BrandTypography";
 import { useTheme } from "../Settings/ThemeContext";
+import { HOME_PAGE_GRADIENT } from "../theme/brandColors";
 import { keys } from "../env";
 
 type DriverBookingType = "On Demand" | "Short term" | "Monthly";
@@ -321,6 +323,34 @@ const DriverBookingDialog: React.FC<DriverBookingDialogProps> = ({
     );
   };
 
+  const renderVehicleNotice = () => (
+    <View
+      accessibilityLiveRegion="polite"
+      style={[
+        styles.vehicleNotice,
+        {
+          backgroundColor: colors.primary + "15",
+          borderColor: colors.primary + "40",
+        },
+      ]}
+    >
+      <Icon name="info-outline" size={21} color={colors.primary} />
+      <View style={styles.vehicleNoticeCopy}>
+        <Text
+          style={[styles.vehicleNoticeTitle, { color: colors.primary }]}
+        >
+          Your car is not included
+        </Text>
+        <Text
+          style={[styles.vehicleNoticeText, { color: colors.textSecondary }]}
+        >
+          ServEase provides professional drivers only. Please book if you have
+          a car for the driver to use.
+        </Text>
+      </View>
+    </View>
+  );
+
   return (
     <Modal
       visible={open}
@@ -368,6 +398,8 @@ const DriverBookingDialog: React.FC<DriverBookingDialogProps> = ({
                   </Text>
                 </View>
               </View>
+
+              {renderVehicleNotice()}
 
               <MapComponent
                 key={activeRouteField}
@@ -424,28 +456,33 @@ const DriverBookingDialog: React.FC<DriverBookingDialogProps> = ({
           ) : (
             <>
               <View
-                style={[styles.header, { borderBottomColor: colors.border }]}
+                style={[
+                  styles.header,
+                  { borderBottomColor: "rgba(255,255,255,0.24)" },
+                ]}
               >
+                <LinearGradient
+                  colors={[...HOME_PAGE_GRADIENT]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  pointerEvents="none"
+                  style={StyleSheet.absoluteFill}
+                />
                 <View style={styles.titleRow}>
                   <View
-                    style={[
-                      styles.titleIcon,
-                      { backgroundColor: colors.primary + "18" },
-                    ]}
+                    style={styles.titleIcon}
                   >
                     <Icon
                       name="directions-car"
                       size={23}
-                      color={colors.primary}
+                      color="#FFFFFF"
                     />
                   </View>
                   <View style={styles.titleCopy}>
-                    <Text style={[styles.title, { color: colors.text }]}>
+                    <Text style={styles.title}>
                       Book a Driver
                     </Text>
-                    <Text
-                      style={[styles.subtitle, { color: colors.textSecondary }]}
-                    >
+                    <Text style={styles.subtitle}>
                       Choose a schedule and tell us about your trip.
                     </Text>
                   </View>
@@ -455,12 +492,16 @@ const DriverBookingDialog: React.FC<DriverBookingDialogProps> = ({
                   accessibilityRole="button"
                   accessibilityLabel="Close driver booking"
                   hitSlop={10}
+                  style={styles.closeButton}
                 >
-                  <Icon name="close" size={24} color={colors.textSecondary} />
+                  <Icon name="close" size={22} color="#FFFFFF" />
                 </TouchableOpacity>
               </View>
 
+              {renderVehicleNotice()}
+
               <ScrollView
+                style={styles.scrollView}
                 contentContainerStyle={styles.content}
                 keyboardShouldPersistTaps="handled"
                 showsVerticalScrollIndicator={false}
@@ -732,6 +773,7 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
   },
   sheet: {
+    height: "94%",
     maxHeight: "94%",
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
@@ -792,32 +834,75 @@ const styles = StyleSheet.create({
   },
   header: {
     flexDirection: "row",
-    alignItems: "flex-start",
+    alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 14,
+    minHeight: 76,
+    paddingHorizontal: 18,
+    paddingVertical: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: "#94A3B8",
+    overflow: "hidden",
+  },
+  vehicleNotice: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 10,
+    marginHorizontal: 20,
+    marginTop: 14,
+    padding: 12,
+    borderWidth: 1,
+    borderRadius: 14,
+  },
+  vehicleNoticeCopy: {
+    flex: 1,
+  },
+  vehicleNoticeTitle: {
+    fontSize: 13,
+    fontWeight: "800",
+    marginBottom: 3,
+  },
+  vehicleNoticeText: {
+    fontSize: 12,
+    lineHeight: 17,
   },
   titleRow: {
     flexDirection: "row",
     alignItems: "center",
     flex: 1,
-    marginRight: 12,
+    marginRight: 10,
   },
   titleIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
+    width: 42,
+    height: 42,
+    borderRadius: 13,
     alignItems: "center",
     justifyContent: "center",
     marginRight: 12,
+    backgroundColor: "rgba(255,255,255,0.2)",
   },
   titleCopy: { flex: 1 },
-  title: { fontSize: 20, fontWeight: "800" },
-  subtitle: { fontSize: 13, lineHeight: 18, marginTop: 3 },
-  content: { padding: 20, paddingBottom: 30 },
+  title: {
+    color: "#FFFFFF",
+    fontSize: 18,
+    fontWeight: "800",
+    includeFontPadding: false,
+  },
+  subtitle: {
+    color: "rgba(255,255,255,0.88)",
+    fontSize: 12,
+    lineHeight: 16,
+    marginTop: 3,
+    includeFontPadding: false,
+  },
+  closeButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(255,255,255,0.18)",
+  },
+  scrollView: { flex: 1 },
+  content: { flexGrow: 1, padding: 20, paddingBottom: 30 },
   sectionTitle: { fontSize: 16, fontWeight: "700", marginBottom: 10 },
   typeRow: { flexDirection: "row", gap: 8, marginBottom: 14 },
   typeButton: {

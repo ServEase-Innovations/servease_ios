@@ -48,6 +48,7 @@ interface BookingDialogProps {
   setEndDate: (val: string | null) => void;
   setStartTime: (val: Dayjs | null) => void;
   setEndTime: (val: Dayjs | null) => void;
+  serviceType?: "COOK" | "MAID" | "NANNY" | "DRIVER" | "";
 }
 
 // Check if a time is within allowed booking hours
@@ -73,6 +74,7 @@ const BookingDialog: React.FC<BookingDialogProps> = ({
   setEndDate,
   setStartTime,
   setEndTime,
+  serviceType = "",
 }) => {
   const { appUser } = useAppUser();
   const { t } = useTranslation();
@@ -111,6 +113,32 @@ const BookingDialog: React.FC<BookingDialogProps> = ({
   const [currentStep, setCurrentStep] = useState(1);
   const [localOption, setLocalOption] = useState<string>("Date");
   const sheetTranslateY = useRef(new Animated.Value(0)).current;
+  const serviceHeader =
+    serviceType === "COOK"
+      ? {
+          title: "Book a Home Cook",
+          description: "Choose a schedule and tell us what meals you need.",
+          icon: "restaurant",
+        }
+      : serviceType === "MAID"
+        ? {
+            title: "Book Maid Service",
+            description:
+              "Choose a schedule and tell us what cleaning help you need.",
+            icon: "cleaning-services",
+          }
+        : serviceType === "NANNY"
+          ? {
+              title: "Book a Caregiver",
+              description:
+                "Choose a schedule and tell us what care and support you need.",
+              icon: "child-care",
+            }
+          : {
+              title: "Book Service",
+              description: "Choose a schedule to continue with your booking.",
+              icon: "event-note",
+            };
 
   const panResponder = useRef(
     PanResponder.create({
@@ -1299,7 +1327,10 @@ const BookingDialog: React.FC<BookingDialogProps> = ({
             { backgroundColor: isDarkMode ? colors.card : "#f8fafc", transform: [{ translateY: sheetTranslateY }] },
           ]}
         >
-          <View style={styles.headerShell} {...panResponder.panHandlers}>
+          <View
+            style={[styles.headerShell, styles.bookingHeaderShell]}
+            {...panResponder.panHandlers}
+          >
             <LinearGradient
               colors={[...HOME_HERO_GRADIENT]}
               start={{ x: 0, y: 0 }}
@@ -1310,26 +1341,39 @@ const BookingDialog: React.FC<BookingDialogProps> = ({
             <View style={styles.sheetHandleWrap}>
               <View style={styles.sheetHandleBar} />
             </View>
-            <View style={styles.headerToolbar}>
+            <View style={styles.bookingHeaderRow}>
+              <View style={styles.bookingHeaderIcon}>
+                <Icon
+                  name={serviceHeader.icon}
+                  size={25}
+                  color={HOME_M3.onPrimary}
+                />
+              </View>
+              <View style={styles.bookingHeaderCopy}>
+                <Text
+                  style={[
+                    styles.bookingHeaderTitle,
+                    Platform.OS === "android"
+                      ? { includeFontPadding: false }
+                      : null,
+                  ]}
+                  numberOfLines={1}
+                >
+                  {serviceHeader.title}
+                </Text>
+                <Text style={styles.bookingHeaderDescription} numberOfLines={2}>
+                  {serviceHeader.description}
+                </Text>
+              </View>
               <TouchableOpacity
-                style={styles.headerSideBtn}
+                style={styles.bookingHeaderClose}
                 onPress={handleSheetClose}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 accessibilityRole="button"
-                accessibilityLabel="Go back"
+                accessibilityLabel="Close booking"
               >
-                <Icon name="arrow-back" size={22} color={HOME_M3.onPrimary} />
+                <Icon name="close" size={22} color={HOME_M3.onPrimary} />
               </TouchableOpacity>
-              <Text
-                style={[
-                  styles.headerTitleCenter,
-                  Platform.OS === "android" ? { includeFontPadding: false } : null,
-                ]}
-                numberOfLines={1}
-              >
-                Book Service
-              </Text>
-              <View style={styles.headerSideBtn} />
             </View>
           </View>
           <ScrollView
@@ -1576,9 +1620,56 @@ const styles = StyleSheet.create({
   headerShell: {
     position: "relative",
     backgroundColor: HOME_M3.primary,
-    height: 64,
-    justifyContent: "center",
     overflow: "hidden",
+  },
+  bookingHeaderShell: {
+    minHeight: 116,
+  },
+  bookingHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 18,
+    paddingTop: 8,
+    paddingBottom: 16,
+    minHeight: 76,
+  },
+  bookingHeaderIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 13,
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 12,
+    backgroundColor: "rgba(255,255,255,0.2)",
+  },
+  bookingHeaderCopy: {
+    flex: 1,
+    minWidth: 0,
+  },
+  bookingHeaderTitle: {
+    color: HOME_M3.onPrimary,
+    fontSize: 18,
+    fontWeight: "800",
+    lineHeight: 22,
+    textAlign: "left",
+    includeFontPadding: false,
+  },
+  bookingHeaderDescription: {
+    color: "rgba(255,255,255,0.9)",
+    fontSize: 12,
+    lineHeight: 16,
+    marginTop: 3,
+    textAlign: "left",
+    includeFontPadding: false,
+  },
+  bookingHeaderClose: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    marginLeft: 10,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(255,255,255,0.2)",
   },
   headerToolbar: {
     flexDirection: "row",
