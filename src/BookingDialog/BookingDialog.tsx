@@ -1,6 +1,7 @@
 /* eslint-disable */
 import React, { useState, useEffect, useRef } from "react";
 import {
+  Alert,
   View,
   Modal,
   TouchableOpacity,
@@ -98,6 +99,8 @@ const BookingDialog: React.FC<BookingDialogProps> = ({
   const [serviceDurationHours, setServiceDurationHours] = useState(1);
   const [tempSelectedTime, setTempSelectedTime] = useState<string | null>(null);
   const [genderPreference, setGenderPreference] = useState<string>("No Preference");
+  const [excludedDates, setExcludedDates] = useState<string[]>([]);
+  const [alternateProviderDates, setAlternateProviderDates] = useState<string[]>([]);
   const scrollViewRef = useRef<ScrollView>(null);
   const openSessionInitializedRef = useRef(false);
   const [showDatePicker, setShowDatePicker] = useState<"start" | "end" | null>(null);
@@ -162,6 +165,110 @@ const BookingDialog: React.FC<BookingDialogProps> = ({
   const maxDate21Days = today.add(21, "day");
   const maxDate90Days = today.add(89, "day");
   const MAX_SERVICE_DURATION_HOURS = BUSINESS_HOURS.cutoffHour - BUSINESS_HOURS.openingHour;
+  const customizationDates = React.useMemo(() => {
+    if (
+      !localStartDate ||
+      !localEndDate ||
+      !dayjs(localStartDate).isValid() ||
+      !dayjs(localEndDate).isValid() ||
+      dayjs(localEndDate).isBefore(dayjs(localStartDate), "day")
+    ) {
+      return [];
+    }
+
+    const dates: string[] = [];
+    let date = dayjs(localStartDate);
+    const end = dayjs(localEndDate);
+    while (date.isSame(end, "day") || date.isBefore(end, "day")) {
+      dates.push(date.format("YYYY-MM-DD"));
+      date = date.add(1, "day");
+    }
+    return dates;
+  }, [localStartDate, localEndDate]);
+  const calendarCells = React.useMemo<Array<string | null>>(() => {
+    if (customizationDates.length === 0) return [];
+    const cells: Array<string | null> = Array(
+      dayjs(customizationDates[0]).day()
+    )
+      .fill(null)
+      .concat(customizationDates);
+    while (cells.length % 7 !== 0) cells.push(null);
+    return cells;
+  }, [customizationDates]);
+  const includedDateCount = customizationDates.filter(
+    (date) => !excludedDates.includes(date)
+  ).length;
+
+  React.useEffect(() => {
+    const availableDates = new Set(customizationDates);
+    setExcludedDates((current) => {
+      const next = current.filter((date) => availableDates.has(date));
+      return next.length === current.length ? current : next;
+    });
+    setAlternateProviderDates((current) => {
+      const next = current.filter(
+        (date) => availableDates.has(date) && !excludedDates.includes(date)
+      );
+      return next.length === current.length ? current : next;
+    });
+  }, [customizationDates, excludedDates]);
+
+  const toggleDateIncluded = (date: string) => {
+    if (excludedDates.includes(date)) {
+      setExcludedDates((current) => current.filter((item) => item !== date));
+      return;
+    }
+    if (includedDateCount <= 1) {
+      Alert.alert("Service date required", "Keep at least one service date selected.");
+      return;
+    }
+    setExcludedDates((current) => [...current, date]);
+    setAlternateProviderDates((current) => current.filter((item) => item !== date));
+  };
+
+  const toggleWeekendDates = () => {
+    const weekendDates = customizationDates.filter((date) => {
+      const day = dayjs(date).day();
+      return day === 0 || day === 6;
+    });
+    if (weekendDates.length === 0) return;
+
+    const allWeekendsExcluded = weekendDates.every((date) =>
+      excludedDates.includes(date)
+    );
+    if (allWeekendsExcluded) {
+      setExcludedDates((current) =>
+        current.filter((date) => !weekendDates.includes(date))
+      );
+      return;
+    }
+
+    const remainingWeekdays = customizationDates.filter((date) => {
+      const day = dayjs(date).day();
+      return day !== 0 && day !== 6 && !excludedDates.includes(date);
+    });
+    if (remainingWeekdays.length === 0) {
+      Alert.alert(
+        "Service date required",
+        "Keep at least one service date selected when skipping weekends."
+      );
+      return;
+    }
+    setExcludedDates((current) =>
+      Array.from(new Set([...current, ...weekendDates]))
+    );
+    setAlternateProviderDates((current) =>
+      current.filter((date) => !weekendDates.includes(date))
+    );
+  };
+
+  const toggleAlternateProvider = (date: string) => {
+    setAlternateProviderDates((current) =>
+      current.includes(date)
+        ? current.filter((item) => item !== date)
+        : [...current, date]
+    );
+  };
 
   const applyEndFromStartAndDuration = (start: Dayjs, hours: number) => {
     let end = start.add(hours, "hour");
@@ -255,6 +362,8 @@ const BookingDialog: React.FC<BookingDialogProps> = ({
       setTempSelectedTime(null);
       setCurrentStep(1);
       setGenderPreference("No Preference");
+      setExcludedDates([]);
+      setAlternateProviderDates([]);
     }
   }, [open]);
 
@@ -591,6 +700,8 @@ const BookingDialog: React.FC<BookingDialogProps> = ({
     setStartTime(null);
     setEndTime(null);
     setTempSelectedTime(null);
+    setExcludedDates([]);
+    setAlternateProviderDates([]);
     setLocalOption(val);
     onOptionChange(val);
     setTimeout(() => {
@@ -650,7 +761,10 @@ const BookingDialog: React.FC<BookingDialogProps> = ({
     if (isServiceDisabled) return;
     
     if (localStartTime && !isBookingValid(localStartTime)) {
-      alert("Booking time must be at least 30 minutes from now and between 5 AM and 10 PM");
+      Alert.alert(
+        "Invalid booking time",
+        "Booking time must be at least 30 minutes from now and between 5 AM and 10 PM"
+      );
       return;
     }
     
@@ -661,6 +775,11 @@ const BookingDialog: React.FC<BookingDialogProps> = ({
       startTime: localStartTime,
       endTime: localEndTime,
       genderPreference: genderPreference,
+      excludedDates: excludedDates.filter((date) => customizationDates.includes(date)),
+      alternateProviderDates: alternateProviderDates.filter(
+        (date) =>
+          customizationDates.includes(date) && !excludedDates.includes(date)
+      ),
     });
   };
 
@@ -671,6 +790,8 @@ const BookingDialog: React.FC<BookingDialogProps> = ({
     setLocalEndTime(null);
     setServiceDurationHours(1);
     setLastSelectedDate(null);
+    setExcludedDates([]);
+    setAlternateProviderDates([]);
     setTempSelectedTime(null);
     setShowDatePicker(null);
     setShowCustomTimePicker(null);
@@ -693,6 +814,8 @@ const BookingDialog: React.FC<BookingDialogProps> = ({
     setEndDate(null);
     setStartTime(null);
     setEndTime(null);
+    setExcludedDates([]);
+    setAlternateProviderDates([]);
     onOptionChange("Date");
     onClose();
   };
@@ -818,6 +941,175 @@ const BookingDialog: React.FC<BookingDialogProps> = ({
             );
           })}
         </View>
+      </View>
+    );
+  };
+
+  const renderScheduleCustomization = () => {
+    if (
+      !["Short term", "Monthly"].includes(localOption) ||
+      customizationDates.length === 0
+    ) {
+      return null;
+    }
+
+    const weekendDates = customizationDates.filter((date) => {
+      const day = dayjs(date).day();
+      return day === 0 || day === 6;
+    });
+    const weekendsExcluded =
+      weekendDates.length > 0 &&
+      weekendDates.every((date) => excludedDates.includes(date));
+
+    return (
+      <View
+        style={[
+          styles.scheduleCustomization,
+          {
+            backgroundColor: isDarkMode ? colors.surface2 : "#ffffff",
+            borderColor: colors.border,
+          },
+        ]}
+      >
+        <View style={styles.scheduleCustomizationHeader}>
+          <View style={styles.scheduleCustomizationHeading}>
+            <Icon name="event-available" size={18} color={colors.primary} />
+            <Text
+              style={[
+                styles.scheduleCustomizationTitle,
+                { color: colors.text, fontSize: fontSizes.sectionTitle },
+              ]}
+            >
+              Customize dates
+            </Text>
+          </View>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Skip weekends"
+            accessibilityState={{ selected: weekendsExcluded }}
+            onPress={toggleWeekendDates}
+            style={[
+              styles.skipWeekendsButton,
+              {
+                backgroundColor: weekendsExcluded
+                  ? colors.primary + "16"
+                  : isDarkMode
+                    ? colors.card
+                    : "#f8fafc",
+                borderColor: weekendsExcluded ? colors.primary : colors.border,
+              },
+            ]}
+          >
+            <Icon
+              name={weekendsExcluded ? "check-box" : "check-box-outline-blank"}
+              size={16}
+              color={weekendsExcluded ? colors.primary : colors.textSecondary}
+            />
+            <Text
+              style={[
+                styles.skipWeekendsText,
+                { color: weekendsExcluded ? colors.primary : colors.text },
+              ]}
+            >
+              Weekends
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.scheduleDatesSummary}>
+          <Text style={[styles.scheduleDatesCount, { color: colors.textSecondary }]}>
+            {includedDateCount} of {customizationDates.length} dates selected
+          </Text>
+          {alternateProviderDates.length > 0 && (
+            <Text style={[styles.scheduleDatesCount, { color: colors.primary }]}>
+              {alternateProviderDates.length} alternate
+            </Text>
+          )}
+        </View>
+
+        <View style={styles.calendarWeekdays}>
+          {["S", "M", "T", "W", "T", "F", "S"].map((weekday, index) => (
+            <View key={`${weekday}-${index}`} style={styles.calendarWeekdayCell}>
+              <Text style={[styles.calendarWeekdayText, { color: colors.textTertiary }]}>
+                {weekday}
+              </Text>
+            </View>
+          ))}
+        </View>
+
+        <View style={styles.calendarGrid}>
+          {calendarCells.map((date, index) => {
+            if (!date) {
+              return <View key={`empty-${index}`} style={styles.calendarCell} />;
+            }
+
+            const included = !excludedDates.includes(date);
+            const alternateProvider = alternateProviderDates.includes(date);
+            return (
+              <View key={date} style={styles.calendarCell}>
+                <TouchableOpacity
+                  accessibilityRole="checkbox"
+                  accessibilityLabel={`${dayjs(date).format("MMMM D")}, ${included ? "included" : "excluded"}`}
+                  accessibilityState={{ checked: included }}
+                  onPress={() => toggleDateIncluded(date)}
+                  hitSlop={7}
+                  style={[
+                    styles.calendarDateButton,
+                    {
+                      backgroundColor: included
+                        ? colors.primary + "16"
+                        : "transparent",
+                      borderColor: included ? colors.primary : colors.border,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.calendarDateText,
+                      { color: included ? colors.primary : colors.textTertiary },
+                    ]}
+                  >
+                    {dayjs(date).format("D")}
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  accessibilityRole="checkbox"
+                  accessibilityLabel={`Request a different provider for ${dayjs(date).format("MMMM D")}`}
+                  accessibilityState={{
+                    checked: alternateProvider,
+                    disabled: !included,
+                  }}
+                  disabled={!included}
+                  onPress={() => toggleAlternateProvider(date)}
+                  hitSlop={{ top: 2, bottom: 2, left: 2, right: 2 }}
+                  style={[
+                    styles.calendarProviderToggle,
+                    {
+                      backgroundColor: alternateProvider
+                        ? colors.primary + "16"
+                        : isDarkMode
+                          ? colors.surface
+                          : "#f8fafc",
+                      borderColor: alternateProvider
+                        ? colors.primary
+                        : colors.border,
+                    },
+                    !included && styles.alternateProviderDisabled,
+                  ]}
+                >
+                  <Icon
+                    name="swap-horiz"
+                    size={16}
+                    color={alternateProvider ? colors.primary : colors.textSecondary}
+                  />
+                </TouchableOpacity>
+              </View>
+            );
+          })}
+        </View>
+        <Text style={[styles.scheduleCustomizationHint, { color: colors.textSecondary }]}>
+          Tap a date to include or remove it. Use the swap button below it to request another provider.
+        </Text>
       </View>
     );
   };
@@ -1390,15 +1682,15 @@ const BookingDialog: React.FC<BookingDialogProps> = ({
                         const selected = dayjs(date);
                         const now = dayjs();
                         if (selected.isBefore(now.add(30, "minute"))) {
-                          alert("Please select a time at least 30 minutes from now");
+                          Alert.alert("Invalid booking time", "Please select a time at least 30 minutes from now");
                           return;
                         }
                         if (selected.hour() < 6 || selected.hour() > 19) {
-                          alert("Please select a time between 6 AM and 7 PM");
+                          Alert.alert("Invalid booking time", "Please select a time between 6 AM and 7 PM");
                           return;
                         }
                         if (selected.isAfter(maxDate21Days)) {
-                          alert("Date cannot exceed 21 days from today");
+                          Alert.alert("Invalid booking date", "Date cannot exceed 21 days from today");
                           return;
                         }
                         updateStartDate(selected);
@@ -1447,6 +1739,7 @@ const BookingDialog: React.FC<BookingDialogProps> = ({
                     }}
                   />
                 </View>
+                {renderScheduleCustomization()}
                 {renderDurationControl()}
               </>
             )}
@@ -1463,19 +1756,19 @@ const BookingDialog: React.FC<BookingDialogProps> = ({
                         const selected = dayjs(date);
                         const now = dayjs();
                         if (selected.isBefore(now.add(30, "minute"))) {
-                          alert("Please select a time at least 30 minutes from now");
+                          Alert.alert("Invalid booking time", "Please select a time at least 30 minutes from now");
                           return;
                         }
                         if (selected.hour() < 6 || selected.hour() > 19) {
-                          alert("Please select a time between 6 AM and 7 PM");
+                          Alert.alert("Invalid booking time", "Please select a time between 6 AM and 7 PM");
                           return;
                         }
                         if (selected.isAfter(maxDate90Days, "day")) {
-                          alert("Date cannot exceed 90 days from today for monthly bookings");
+                          Alert.alert("Invalid booking date", "Date cannot exceed 90 days from today for monthly bookings");
                           return;
                         }
                         if (selected.isBefore(today, "day")) {
-                          alert("Please select a future date");
+                          Alert.alert("Invalid booking date", "Please select a future date");
                           return;
                         }
                         updateStartDate(selected);
@@ -1483,6 +1776,7 @@ const BookingDialog: React.FC<BookingDialogProps> = ({
                     }}
                   />
                 </View>
+                {renderScheduleCustomization()}
                 {renderDurationControl()}
                 {localStartDate && localEndDate && (
                   <View style={[styles.endDateInfo, { backgroundColor: colors.primary + "10" }]}>
@@ -1691,6 +1985,108 @@ const styles = StyleSheet.create({
   dateTimeContainer: {
     paddingHorizontal: 20,
     marginVertical: 10,
+  },
+  scheduleCustomization: {
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 12,
+    marginHorizontal: 20,
+    marginTop: 4,
+    marginBottom: 8,
+  },
+  scheduleCustomizationHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  scheduleCustomizationHeading: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+  },
+  scheduleCustomizationTitle: {
+    fontWeight: "700",
+  },
+  scheduleCustomizationHint: {
+    fontSize: 10,
+    lineHeight: 14,
+    marginTop: 6,
+  },
+  skipWeekendsButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+  },
+  skipWeekendsText: {
+    fontSize: 11,
+    fontWeight: "600",
+  },
+  scheduleDatesSummary: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginTop: 8,
+    marginBottom: 5,
+  },
+  scheduleDatesLabel: {
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  scheduleDatesCount: {
+    fontSize: 10,
+    fontWeight: "700",
+  },
+  calendarWeekdays: {
+    flexDirection: "row",
+    marginBottom: 2,
+  },
+  calendarWeekdayCell: {
+    width: "14.2857%",
+    alignItems: "center",
+  },
+  calendarWeekdayText: {
+    fontSize: 10,
+    fontWeight: "600",
+  },
+  calendarGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+  },
+  calendarCell: {
+    width: "14.2857%",
+    height: 56,
+    alignItems: "center",
+    justifyContent: "flex-start",
+    paddingTop: 1,
+  },
+  calendarDateButton: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  calendarDateText: {
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  calendarProviderToggle: {
+    width: 36,
+    height: 22,
+    marginTop: 2,
+    borderWidth: 1,
+    borderRadius: 7,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  alternateProviderDisabled: {
+    opacity: 0.45,
   },
   actions: {
     flexDirection: "row",

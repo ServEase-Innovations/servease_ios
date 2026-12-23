@@ -401,6 +401,8 @@ const ServicesDialog: React.FC<ServicesDialogProps> = ({
       endTime: formatTime(bookingDetails.endTime),
       timeSlot: timeSlot,
       genderPreference: bookingDetails?.genderPreference || "No Preference",
+      excludedDates: bookingDetails?.excludedDates || [],
+      alternateProviderDates: bookingDetails?.alternateProviderDates || [],
     };
 
     dispatch(addBooking(booking));

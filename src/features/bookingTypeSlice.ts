@@ -68,6 +68,8 @@ export const bookingTypeSlice = createSlice({
           endTime: "",
           timeRange: "",
           timeSlot: "",
+          excludedDates: [],
+          alternateProviderDates: [],
         };
       }
       state.scheduleRevision += 1;

@@ -319,6 +319,8 @@ const HomePage: React.FC<ChildComponentProps> = ({
       bookingPreference: selectedRadioButtonValue,
       housekeepingRole: selectedType,
       genderPreference: bookingDetails?.genderPreference || "No Preference",
+      excludedDates: bookingDetails?.excludedDates || [],
+      alternateProviderDates: bookingDetails?.alternateProviderDates || [],
     };
 
     if (selectedRadioButtonValue === "Date") {
