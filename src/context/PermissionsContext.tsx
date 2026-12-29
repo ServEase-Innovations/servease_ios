@@ -113,15 +113,8 @@ export const PermissionsProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
       setLocationPermission(result);
 
-      if (result === RESULTS.BLOCKED) {
-        Alert.alert(
-          'Permission Required',
-          'Location access is needed to find nearby service providers. You can enable it anytime in your device Settings under Apps > ServEaso > Permissions.',
-          [
-            { text: 'OK', style: 'default' },
-          ]
-        );
-      }
+      // Don't show alert immediately after user denies - Apple violation
+      // User made their choice, respect it silently
 
       return result === RESULTS.GRANTED;
     } catch (error) {
@@ -167,15 +160,8 @@ export const PermissionsProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
       setNotificationPermission(result);
 
-      if (result === RESULTS.BLOCKED) {
-        Alert.alert(
-          'Permission Required',
-          'Notification access is needed to receive booking updates. You can enable it anytime in your device Settings under Apps > ServEaso > Permissions.',
-          [
-            { text: 'OK', style: 'default' },
-          ]
-        );
-      }
+      // Don't show alert immediately after user denies - Apple violation
+      // User made their choice, respect it silently
 
       return result === RESULTS.GRANTED;
     } catch (error) {
